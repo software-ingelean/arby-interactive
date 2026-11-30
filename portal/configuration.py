@@ -3,7 +3,7 @@ from contextlib import closing
 import json
 import uuid
 
-from libraries.core.arby_config import FIELDS, parse_config
+from libraries.core.arby_config import FIELDS, parse_config, normalize_legacy_controls
 from libraries.core.arby_configuration import (
     EXTRA_FIELDS, EXTRA_DEFAULTS, LOG_LEVELS, PROJECT_ENVIRONMENT,
     ensure_configuration, load_extra, variable_for, write_extra,
@@ -39,7 +39,7 @@ def describe(database, environment_path=PROJECT_ENVIRONMENT, system=None):
                        'choices': LOG_LEVELS if key == 'ARBY_LOG_LEVEL' else None,
                        'default': None if secret else default, **field_help(key)})
     return {'fields': fields, 'categories': CATEGORIES, 'storage': migration,
-            'push_to_talk_implemented': True}
+            'proximity_sensor_implemented': True}
 
 
 def save_configuration(payload, database, environment_path=PROJECT_ENVIRONMENT, system=None):
@@ -56,7 +56,7 @@ def save_configuration(payload, database, environment_path=PROJECT_ENVIRONMENT, 
         db.execute('BEGIN IMMEDIATE')
         # Read under the same lock to preserve simultaneous administrator edits.
         row = db.execute('SELECT value FROM support_settings WHERE id=1').fetchone()
-        controls = json.loads(row['value']) if row else {}
+        controls = normalize_legacy_controls(json.loads(row['value'])) if row else {}
         extra = load_extra(database)
         for key in reset:
             (controls if key in FIELDS else extra).pop(key, None)

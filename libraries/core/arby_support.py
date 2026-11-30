@@ -18,7 +18,7 @@ from libraries.core.arby_ambient import (
 )
 
 # Shared allowlist for non-secret runtime preferences. Provider keys use a private file.
-from libraries.core.arby_config import FIELDS, parse_config
+from libraries.core.arby_config import normalize_legacy_controls, FIELDS, parse_config
 
 CONTROLS = {key: (spec[0], None, None) for key, spec in FIELDS.items()}
 
@@ -99,6 +99,8 @@ def load_overrides(database=DEFAULT_DATABASE):
 
 
 def validate_controls(values):
+    if isinstance(values, dict):
+        values = normalize_legacy_controls(values)
     if not isinstance(values, dict) or set(values) - CONTROLS.keys():
         raise ValueError('Configuración no permitida.')
     result = {}

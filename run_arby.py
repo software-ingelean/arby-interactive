@@ -111,9 +111,9 @@ def main():
         logging.getLogger("arby").exception("Configuración inválida")
         print(f"Configuración inválida: {exc}")
         return 2
-    logging.getLogger("arby").info("Configuración: entrada=%s, micrófono=%s, push_to_talk=%s", args.input_mode, args.microphone_enabled, args.push_to_talk)
-    if args.push_to_talk and (args.input_mode != "voice" or not args.microphone_enabled):
-        logging.getLogger("arby").warning("Push to talk requiere ARBY_INPUT_MODE=voice y ARBY_MICROPHONE_ENABLED=true")
+    logging.getLogger("arby").info("Configuración: entrada=%s, micrófono=%s, proximity_sensor=%s", args.input_mode, args.microphone_enabled, args.proximity_sensor)
+    if args.proximity_sensor and (args.input_mode != "voice" or not args.microphone_enabled):
+        logging.getLogger("arby").warning("Sensor de proximidad requiere ARBY_INPUT_MODE=voice y ARBY_MICROPHONE_ENABLED=true")
     stop, input_done = threading.Event(), threading.Event()
     try:
         with ExitStack() as stack:
@@ -121,7 +121,7 @@ def main():
             support.snapshot['effective'] = {
                 'ambient': asdict(ambient_settings),
                 'audio': args.audio_selection,
-                'push_to_talk': args.push_to_talk,
+                'proximity_sensor': args.proximity_sensor,
                 'configuration_revision': applied_revision,
                 'controls': {key: (getattr(args, key) if key != 'rate' else args.rate or '+12%') for key in CONTROLS},
             }
@@ -226,7 +226,7 @@ def main():
             microphone = None
             if args.input_mode == "voice" and args.microphone_enabled:
                 from libraries.voice_input.arby_microphone import MicrophoneInput
-                args.microphone.push_to_talk = args.push_to_talk
+                args.microphone.proximity_sensor = args.proximity_sensor
                 microphone = MicrophoneInput(runtime, args.microphone, stop, input_done)
                 stack.callback(microphone.close)
                 microphone.start()

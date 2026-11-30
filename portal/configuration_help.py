@@ -12,8 +12,8 @@ CATEGORIES = [
 # key: (title, description, optional numeric min/max/unit)
 HELP = {
     'input_mode': ('Entrada de conversaciones', 'Voz usa el micrófono; texto usa la consola y requiere una terminal interactiva.'),
-    'microphone_enabled': ('Habilitar micrófono', 'Abre el dispositivo y captura audio cuando la entrada es Voz. Desactivado impide escuchar, incluso si push to talk está activo.'),
-    'push_to_talk': ('Activar escucha con botón', 'Activado: espera 1 por UDP en el puerto 5005. Desactivado: inicia al oír «Arby». Requiere entrada por voz y micrófono habilitado.'),
+    'microphone_enabled': ('Habilitar micrófono', 'Abre el dispositivo y captura audio cuando la entrada es Voz. Desactivado impide escuchar, incluso si el sensor de proximidad está activo.'),
+    'proximity_sensor': ('Activar conversación por proximidad', 'Activado: el sensor envía 1 al detectar una persona y 0 al alejarse por UDP en el puerto 5005. Arby invita a hablar una vez por acercamiento. Desactivado: inicia al oír «Arby». Requiere entrada por voz y micrófono habilitado.'),
     'trill': ('Habilitar sensor táctil Trill', 'Permite responder a los toques con frases y gestos. Las zonas del sensor se definen en la configuración de hardware.'),
     'mic_device': ('Dispositivo de entrada', 'Índice PortAudio o nombre del micrófono. Usa la sección Audio para identificarlo; es independiente del altavoz.'),
     'mic_channel': ('Canal del micrófono', 'Elige el canal que recibe la voz en una entrada estéreo. En micrófonos mono se utiliza el único canal disponible.'),
@@ -73,7 +73,7 @@ ADVANCED = {'multiplexing', 'row_address_type', 'matrix_mapping', 'matrix_rgb_se
 
 
 def category_for(key):
-    if key in ('input_mode', 'microphone_enabled', 'push_to_talk', 'trill'):
+    if key in ('input_mode', 'microphone_enabled', 'proximity_sensor', 'trill'):
         return 'input'
     if key in ('mic_device', 'mic_channel', 'mic_language', 'mic_gain_db', 'mic_threshold', 'mic_silence_ms'):
         return 'microphone'

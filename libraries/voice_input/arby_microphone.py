@@ -16,10 +16,11 @@ class MicrophoneInput:
         self.input_done = input_done
         self.resume_at = 0.0
         self.error = None
-        self.push_to_talk = getattr(config, "push_to_talk", False)
+        self.proximity_sensor = getattr(config, "proximity_sensor", False)
         self.udp_socket = None
         self.udp_thread = None
-        self.button_peer = None
+        self.sensor_peer = None
+        self.person_nearby = False
         self.closing = False
         self._repeat_index = 0
         self.track_visits = getattr(runtime, "visit_recorder", None) is not None
@@ -32,28 +33,33 @@ class MicrophoneInput:
         self.pipeline.google_worker.debug = getattr(runtime, "debug", None)
         self.thread = threading.Thread(target=self.run, name="arby-microphone", daemon=True)
 
-    def notify_button(self, active):
-        if not self.push_to_talk or self.udp_socket is None or self.button_peer is None:
+    def notify_sensor(self, active):
+        if not self.proximity_sensor or self.udp_socket is None or self.sensor_peer is None:
             return
         try:
-            self.udp_socket.sendto(b'1' if active else b'0', (self.button_peer, 5006))
+            self.udp_socket.sendto(b'1' if active else b'0', (self.sensor_peer, 5006))
         except OSError:
-            logging.getLogger(__name__).warning('No se pudo enviar el estado PTT al botón', exc_info=True)
+            logging.getLogger(__name__).warning('No se pudo enviar el estado al sensor', exc_info=True)
 
     def conversation_started(self):
-        self.notify_button(True)
+        self.notify_sensor(True)
         if self.track_visits:
             self.runtime.visit_event('start')
+        if self.proximity_sensor:
+            return self.runtime.submit_fixed_phrase(
+                '¡Hola! Soy Arby. Acércate y cuéntame, ¿en qué puedo ayudarte?',
+                state='alegres',
+            )
 
     def conversation_ended(self):
-        self.notify_button(False)
+        self.notify_sensor(False)
         if self.closing:
             return
-        if self.push_to_talk:
+        if self.proximity_sensor:
             self.runtime.interrupt_conversation()
         if self.track_visits:
             self.runtime.visit_event('end')
-        elif self.push_to_talk:
+        elif self.proximity_sensor:
             self.runtime.reset_session()
 
     def trace(self, message, **details):
@@ -96,41 +102,46 @@ class MicrophoneInput:
         return pending
 
     def start(self):
-        if self.push_to_talk:
+        if self.proximity_sensor:
             self.udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
                 self.udp_socket.bind(("0.0.0.0", 5005))
                 self.udp_socket.settimeout(0.2)
             except Exception:
-                logging.getLogger(__name__).exception("No se pudo iniciar push to talk UDP en 0.0.0.0:5005")
+                logging.getLogger(__name__).exception("No se pudo iniciar sensor de proximidad UDP en 0.0.0.0:5005")
                 self.udp_socket.close()
                 self.udp_socket = None
                 raise
-            self.trace("Escuchando botón UDP", address="0.0.0.0", port=5005)
-            self.udp_thread = threading.Thread(target=self.listen_button, name="arby-push-to-talk", daemon=True)
+            self.trace("Escuchando sensor de proximidad UDP", address="0.0.0.0", port=5005)
+            self.udp_thread = threading.Thread(target=self.listen_sensor, name="arby-proximity-sensor", daemon=True)
             self.udp_thread.start()
         self.thread.start()
         return self
 
-    def listen_button(self):
+    def listen_sensor(self):
         try:
             while not self.stop.is_set() and not self.pipeline.stop_event.is_set():
                 try:
                     payload, sender = self.udp_socket.recvfrom(1024)
                 except socket.timeout:
                     continue
-                if payload.strip() in (b"1", b"\x01"):
+                value = payload.strip() if payload not in (b"\x00", b"\x01") else payload
+                if value not in (b"0", b"1", b"\x00", b"\x01"):
+                    self.trace("Paquete UDP ignorado: se esperaba 1 o 0", bytes=len(payload), sender=sender[0])
+                    continue
+                nearby = value in (b"1", b"\x01")
+                arrived = nearby and not self.person_nearby
+                self.person_nearby = nearby
+                self.sensor_peer = sender[0]
+                if arrived:
                     self.runtime.interrupt_ambient()
-                    self.button_peer = sender[0]
-                    self.pipeline.google_worker.toggle_conversation()
-                    self.trace("Botón UDP recibido", port=5005, sender=sender[0])
-                else:
-                    self.trace("Paquete UDP ignorado: se esperaba 1 o 0x01", bytes=len(payload), sender=sender[0])
+                    self.pipeline.google_worker.activate_proximity()
+                    self.trace("Presencia detectada por UDP", port=5005, sender=sender[0])
         except OSError as exc:
             if not self.stop.is_set() and not self.pipeline.stop_event.is_set():
                 logging.getLogger(__name__).exception("Falló el receptor UDP")
                 self.error = exc
-                self.runtime.events.put(("error", f"Push to talk UDP: {exc}"))
+                self.runtime.events.put(("error", f"Sensor de proximidad UDP: {exc}"))
                 self.stop.set()
 
     def run(self):
@@ -152,7 +163,7 @@ class MicrophoneInput:
             self.udp_thread.join(timeout=1.0)
         if self.udp_socket is not None:
             self.pipeline.google_worker.close_conversation()
-            self.notify_button(False)
+            self.notify_sensor(False)
             self.udp_socket.close()
         if self.thread.ident is not None:
             self.thread.join(timeout=2.0)

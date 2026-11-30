@@ -7,7 +7,7 @@ import tempfile
 import uuid
 
 from libraries.core.arby_ambient import DEFAULT_DATABASE
-from libraries.core.arby_config import FIELDS, parse_config
+from libraries.core.arby_config import FIELDS, parse_config, normalize_legacy_controls
 
 PROJECT_ENVIRONMENT = Path(__file__).resolve().parents[2] / '.env'
 EXTRA_FIELDS = {'GEMINI_API_KEY': True, 'GOOGLE_API_KEY': True,
@@ -93,6 +93,8 @@ def ensure_configuration(database=DEFAULT_DATABASE, environment_path=PROJECT_ENV
             return json.loads(row['value'])
     environment, status = read_legacy_environment(environment_path, system)
     environment = {**environment, **(process_environment or {})}
+    if 'ARBY_PUSH_TO_TALK' in environment:
+        environment.setdefault('ARBY_PROXIMITY_SENSOR', environment['ARBY_PUSH_TO_TALK'])
     # Serialize migration with portal saves and other startup processes.
     with closing(connect(database)) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -100,7 +102,7 @@ def ensure_configuration(database=DEFAULT_DATABASE, environment_path=PROJECT_ENV
         if row:
             return json.loads(row['value'])
         row = db.execute('SELECT value FROM support_settings WHERE id=1').fetchone()
-        existing = json.loads(row['value']) if row else {}
+        existing = normalize_legacy_controls(json.loads(row['value'])) if row else {}
         parsed = parse_config(existing, {key: value for key, value in environment.items() if value is not None})
         controls = {key: getattr(parsed, key) for key in FIELDS if variable_for(key) in environment}
         controls.update(existing)

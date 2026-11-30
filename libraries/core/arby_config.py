@@ -3,7 +3,7 @@ import math
 from types import SimpleNamespace
 
 FIELDS = {
-    "push_to_talk": (bool, False, None),
+    "proximity_sensor": (bool, False, None),
     "microphone_enabled": (bool, True, None),
     "input_mode": (str, "text", ("text", "voice")),
     "mic_device": (str, "0", None),
@@ -48,7 +48,19 @@ FIELDS = {
     "trill": (bool, False, None),
 }
 
+def normalize_legacy_controls(values):
+    """Keep existing installations when renaming the physical activation setting."""
+    values = dict(values)
+    if 'push_to_talk' in values:
+        values.setdefault('proximity_sensor', values.pop('push_to_talk'))
+    return values
+
+
 def parse_config(overrides, environment):
+    overrides = normalize_legacy_controls(overrides)
+    environment = dict(environment)
+    if 'ARBY_PUSH_TO_TALK' in environment:
+        environment.setdefault('ARBY_PROXIMITY_SENSOR', environment['ARBY_PUSH_TO_TALK'])
     settings = {}
     for name, (convert, default, choices) in FIELDS.items():
         variable = "GEMINI_MODEL" if name == "model" else f"ARBY_{name.upper()}"

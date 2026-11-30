@@ -132,32 +132,37 @@ devuelven al navegador ni se guardan en SQLite. Respalda ambos archivos y conser
 sus permisos al mover la instalación. Las cuentas del portal se guardan en las tablas de autenticación de Django
 en SQLite y no se importan desde el `.env` del proyecto.
 
-**Push to talk:** activa `ARBY_PUSH_TO_TALK=true` con entrada `voice` y micrófono
-habilitado, o guarda la opción en Administración y aplica/reinicia Arby.
-Un hilo escucha UDP en `0.0.0.0:5005`: el ESP debe enviar `1` (texto o byte
-binario `0x01`) a la IP de la Raspberry. No hace falta mantener pulsado ni decir
-“Arby”. Antes de pulsar se descartan los bloques de audio y no se generan eventos
-VAD ni solicitudes de reconocimiento. El dispositivo de captura permanece abierto.
-La conversación permite 60 segundos para preguntar; cada respuesta completada
-renueva ese minuto después de reproducir el audio y esperar la pausa contra eco.
-Al vencer la ventana se vuelve a esperar el botón. El botón funciona como interruptor: una segunda pulsación cierra la conversación,
-detiene la voz y descarta las preguntas y respuestas pendientes de esa sesión.
-Una consulta al proveedor que ya esté en curso puede terminar, pero su respuesta
-se descarta y no vuelve a abrir la escucha.
+**Sensor de proximidad:** activa `ARBY_PROXIMITY_SENSOR=true` con entrada `voice`
+y micrófono habilitado, o guarda «Activar conversación por proximidad» en
+Administración y aplica/reinicia Arby. Las configuraciones anteriores
+`push_to_talk` / `ARBY_PUSH_TO_TALK` se importan con el nuevo nombre.
+El sensor decide el umbral de distancia y envía por UDP a `0.0.0.0:5005`
+(en la IP de la Raspberry) `1` al detectar una persona y `0` al alejarse;
+se aceptan texto y bytes binarios `0x01` / `0x00`.
+El primer `1` abre la conversación y Arby dice: «¡Hola! Soy Arby. Acércate y
+cuéntame, ¿en qué puedo ayudarte?». Los `1` continuos no repiten la invitación
+ni cierran la conversación. Un `0` permite detectar un nuevo acercamiento;
+no interrumpe una conversación activa. Acercarse durante una conversación
+activa tampoco repite la invitación.
+Antes de detectar presencia se descarta el audio. La captura permanece abierta.
+La conversación permite 60 segundos para preguntar después de la invitación;
+cada respuesta completada renueva ese minuto después del audio y la pausa contra eco.
+Al vencer la ventana se espera un nuevo acercamiento (`0` seguido de `1`).
+Con el sensor desactivado se conserva la activación al oír «Arby».
 
-Arby responde por UDP a la **IP del dispositivo que envió el último botón**, siempre
-al puerto **5006**, con texto ASCII:
+Arby responde por UDP a la **IP del sensor que envió el último estado**,
+siempre al puerto **5006**, con texto ASCII:
 
 - `1`: conversación activa (incluye escucha, consulta al modelo y reproducción).
-- `0`: conversación cerrada por botón, por inactividad o al cerrar el micrófono.
+- `0`: conversación cerrada por inactividad o al cerrar el micrófono.
 
 El ESP debe escuchar UDP en 5006 y puede usar ese estado para encender/apagar el
-indicador. Para cada pulsación envía un único `1` a `IP-DE-ARBY:5005` (también se
-acepta el byte `0x01`). Aplica antirrebote en el botón: dos paquetes válidos son
-dos pulsaciones. El puerto de origen del ESP no necesita ser 5006. Son avisos UDP
-por cambio de estado, sin confirmación ni reintento; el indicador debe comenzar
-apagado al arrancar. Con la opción desactivada se conserva
-la activación por voz. No hay botón de hablar en el navegador.
+indicador. Envía el estado de presencia (`1` o `0`) a `IP-DE-ARBY:5005`;
+puede enviarlo periódicamente: los estados repetidos se ignoran. El umbral de
+distancia y la estabilización de la lectura se configuran en el sensor.
+El puerto de origen del ESP no necesita ser 5006. Las respuestas de Arby son
+avisos UDP por cambio de estado, sin confirmación ni reintento; el indicador
+debe comenzar apagado al arrancar.
 
 Para actualizar desde Flask, respalda `config`, instala las nuevas dependencias
 y reinicia los servicios desde el checkout actualizado de la Raspberry:
@@ -544,10 +549,11 @@ Para seguirlo: `tail -F logs/arby.log`; instalado como servicio:
 `sudo journalctl -u arby -f`. Si el archivo no se puede abrir, el error aparece en
 consola y el proceso continúa registrando allí.
 
-Al pulsar deben aparecer `Botón UDP recibido`, `[PTT] Activación UDP procesada`,
+Al detectar presencia deben aparecer `Presencia detectada por UDP`,
+`[PROXIMIDAD] Presencia recibida; invitando a hablar.`,
 `[VAD] Inicio de voz`, `[VAD] Fin de voz` y `[GOOGLE] Reconocimiento completado`,
 seguidos de las etapas de consulta y reproducción. Los paquetes que no contienen
-`1` o el byte `0x01` se registran como ignorados, sin guardar su contenido.
+`1`, `0` o los bytes `0x01`, `0x00` se registran como ignorados, sin guardar su contenido.
 
 Usa `ARBY_LOG_LEVEL=WARNING` para mostrar solo advertencias y errores, o
 `ARBY_LOG_LEVEL=OFF` para desactivar el logging de Arby (consola y archivo).

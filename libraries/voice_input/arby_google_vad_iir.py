@@ -199,13 +199,13 @@ class GoogleWorker(threading.Thread):
         capture_started_at=None,
         on_conversation_start=None,
         on_conversation_end=None,
-        push_to_talk=False,
+        proximity_sensor=False,
     ):
         super().__init__(daemon=True, name="arby-recognition")
         self.conversation_lock = threading.RLock()
         self.conversation_epoch = 0
         self.conversation_started_at = None
-        self.push_to_talk = push_to_talk
+        self.proximity_sensor = proximity_sensor
         self.activation_requested = threading.Event()
         self.conversation_active = threading.Event()
         self.debug = None
@@ -252,18 +252,15 @@ class GoogleWorker(threading.Thread):
         # Compatibility for callers that signal the worker directly.
         if self.activation_requested.is_set():
             self.activation_requested.clear()
-            self.toggle_conversation()
+            self.activate_proximity()
 
     @conversation_locked
-    def toggle_conversation(self):
-        if self.stop_event.is_set():
+    def activate_proximity(self):
+        """Repeated presence signals never toggle an active conversation off."""
+        if self.stop_event.is_set() or self.mode != 'WAKE':
             return
-        if self.mode == 'WAKE':
-            log('[PTT] Activación UDP procesada; abriendo escucha.')
-            self._listen_for_command()
-        else:
-            self.close_conversation()
-            log('[PTT] Segunda pulsación; conversación cerrada.')
+        log('[PROXIMIDAD] Presencia recibida; invitando a hablar.')
+        self._listen_for_command()
 
     @conversation_locked
     def close_conversation(self):
@@ -359,7 +356,7 @@ class GoogleWorker(threading.Thread):
                 and (time.monotonic() if at is None else at) >= self.deadline):
             self.close_conversation()
             log("[CONVERSACION] Terminó la ventana de escucha. " +
-                ("Esperando botón UDP." if self.push_to_talk else "Esperando 'Arby'."))
+                ("Esperando presencia por UDP." if self.proximity_sensor else "Esperando 'Arby'."))
 
     @conversation_locked
     def _listen_for_command(self):
@@ -370,7 +367,11 @@ class GoogleWorker(threading.Thread):
             self.conversation_epoch += 1
             self.conversation_started_at = time.monotonic()
             if self.on_conversation_start:
-                self.on_conversation_start()
+                invitation = self.on_conversation_start()
+                if isinstance(invitation, Future):
+                    self.answer_future = invitation
+                    self.deadline = None
+                    return
         self.deadline = time.monotonic() + CONVERSATION_IDLE_SECONDS
         self.last_repeat_at = float('-inf')
         log('[CONVERSACION] Activa durante 60 s; puedes preguntar sin decir Arby.')
@@ -382,7 +383,7 @@ class GoogleWorker(threading.Thread):
             self._resume_followup()
             segment = pcm if isinstance(pcm, SpeechSegment) else None
             if segment is not None and (segment.generation != self.generation() or
-                    (self.push_to_talk and self.conversation_started_at is not None
+                    (self.proximity_sensor and self.conversation_started_at is not None
                      and segment.started_at < self.conversation_started_at)):
                 log('[GOOGLE] Segmento descartado: audio anterior a una pausa.')
                 return
@@ -391,7 +392,7 @@ class GoogleWorker(threading.Thread):
                 pcm = segment.pcm
             if self.repeat_prompt is not None or self.answer_future is not None:
                 return
-            if self.push_to_talk and self.mode == "WAKE":
+            if self.proximity_sensor and self.mode == "WAKE":
                 return
             audio = sr.AudioData(pcm, FS_OUT, 2)
             generation = self.generation()
@@ -519,7 +520,7 @@ class ArbyPipeline:
             args.language,
             args.followup_seconds,
             on_question=on_question,
-            push_to_talk=getattr(args, "push_to_talk", False),
+            proximity_sensor=getattr(args, "proximity_sensor", False),
             on_conversation_start=on_conversation_start,
             on_conversation_end=on_conversation_end,
             on_unrecognized=on_unrecognized,
@@ -552,7 +553,7 @@ class ArbyPipeline:
 
     def capture_paused(self):
         return (self.is_paused() or
-                (self.google_worker.push_to_talk
+                (self.google_worker.proximity_sensor
                  and not self.google_worker.conversation_active.is_set()))
 
     def callback(self, indata, frames, time_info, status):
@@ -725,8 +726,8 @@ class ArbyPipeline:
                 callback=self.callback,
             ):
                 self._ready.set()
-                log("[READY] " + ("Esperando botón UDP en el puerto 5005."
-                                  if self.google_worker.push_to_talk else "Di 'Arby'."))
+                log("[READY] " + ("Esperando presencia por UDP en el puerto 5005."
+                                  if self.google_worker.proximity_sensor else "Di 'Arby'."))
                 paused = False
                 while not self.stop_event.is_set():
                     if not self.google_worker.is_alive():
