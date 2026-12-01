@@ -265,15 +265,17 @@ class GoogleWorker(threading.Thread):
         self._listen_for_command()
 
     @conversation_locked
-    def close_conversation(self):
+    def close_conversation(self, *, cancelled=False):
         if self.mode == 'WAKE':
             return
         self.mode, self.deadline = 'WAKE', None
         self.conversation_epoch += 1
         self.repeat_prompt = self.answer_future = None
         self.conversation_active.clear()
-        if self.on_conversation_end:
-            self.on_conversation_end()
+        callback = (self.on_conversation_cancel if cancelled and self.on_conversation_cancel
+                    else self.on_conversation_end)
+        if callback:
+            callback()
 
     @conversation_locked
     def _resume_followup(self):
@@ -452,9 +454,7 @@ class GoogleWorker(threading.Thread):
             command = remainder if leading_wake else text
             if re.fullmatch(r'cancel(?:a|ar) (?:la )?conversacion', normalize_text(command)):
                 if self.mode == 'COMMAND':
-                    self.close_conversation()
-                    if self.on_conversation_cancel:
-                        self.on_conversation_cancel()
+                    self.close_conversation(cancelled=True)
                     log('[CONVERSACION] Cancelada por comando de voz.')
                 return
             if matched and (self.mode == 'WAKE' or leading_wake):

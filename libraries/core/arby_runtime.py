@@ -193,6 +193,9 @@ class ArbyRuntime:
     def reset_session(self):
         return self._submit("reset", None)
 
+    def end_voice_conversation(self, *, reset=False):
+        return self._submit("conversation_end", reset)
+
     def _speak(self, reply, cancel=None):
         self.debug.stage("conversacion", "Reproduciendo voz", "arby_runtime.py · _speak → tts.wait", 120)
         started = time.monotonic()
@@ -334,6 +337,14 @@ class ArbyRuntime:
                             self.visit_recorder.begin()
                         else:
                             self.visit_recorder.end()
+                        reply = None
+                    elif request.kind == "conversation_end":
+                        if self.visit_recorder:
+                            self.visit_recorder.end()
+                        elif request.payload:
+                            self.bot.reset_session()
+                        if self._play_ambient_clip is not None:
+                            self._play_ambient_clip("conversation_end", self._stop)
                         reply = None
                     elif request.kind == "reset":
                         self.bot.reset_session()

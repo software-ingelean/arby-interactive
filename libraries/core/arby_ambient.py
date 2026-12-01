@@ -133,7 +133,8 @@ class AmbientAudio:
         self.player_context = player_context
 
     def play(self, kind, cancel):
-        filenames = {"whistle": "silbido.wav", "hum": "tarareo.wav"}
+        filenames = {"whistle": "silbido.wav", "hum": "tarareo.wav",
+                     "conversation_end": "fin_conversacion.mp3"}
         clip = CLIP_DIRECTORY / filenames[kind]
         if not clip.is_file():
             raise FileNotFoundError(clip)

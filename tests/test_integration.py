@@ -148,6 +148,23 @@ class RuntimeTests(unittest.TestCase):
         self.addCleanup(runtime.close)
         return runtime, bot, tts
 
+    def test_end_sound_waits_for_current_reply(self):
+        tts = FakeTTS()
+        tts.finished.clear()
+        play = Mock()
+        runtime, _, _ = self.create(tts=tts, play_ambient_clip=play)
+        reply = runtime.submit_text("Cuéntame algo")
+        self.assertTrue(tts.started.wait(1))
+        end = runtime.end_voice_conversation(reset=True)
+        play.assert_not_called()
+        self.assertFalse(end.done())
+
+        tts.finished.set()
+        reply.result(timeout=1)
+        end.result(timeout=1)
+        play.assert_called_once_with("conversation_end", runtime._stop)
+        self.assertEqual(tts.stops, 0)
+
     def test_emotion_and_rgb_stay_active_until_playback_finishes(self):
         tts = FakeTTS()
         tts.finished.clear()

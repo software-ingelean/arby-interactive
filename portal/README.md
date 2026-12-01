@@ -161,6 +161,10 @@ activo, Arby espera una ausencia y un nuevo acercamiento antes de saludar
 otra vez. Si el ESP32 se apaga sin enviar un `0`, Arby conserva el último
 estado UDP recibido.
 
+Arby reproduce un sonido local cuando termina una charla de voz por ausencia,
+por inactividad o por el comando de cancelación. Si hay una respuesta en curso,
+el sonido se reproduce al terminar esa respuesta.
+
 Arby responde por UDP a la **IP del sensor que envió el último estado**,
 siempre al puerto **5006**, con texto ASCII:
 
