@@ -4,11 +4,14 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import socket
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
 
+from django.db import connections
 from werkzeug.security import generate_password_hash
 from portal.tests.portal_client import PortalClient
 from portal.server import create_app
@@ -31,6 +34,7 @@ class PortalProfilesTests(unittest.TestCase):
         self.database = Path(temp.name) / 'settings.sqlite3'
         self.system = Mock(return_value={'ok': True})
         self.app = create_app(self.database, self.admin_hash, self.system, self.commercial_hash, environment_path=self.database.parent / '.env')
+        self.addCleanup(connections.close_all)
         self.client = PortalClient(self.app)
         self.csrf = self.client.get('/api/session').json()['csrf']
 
@@ -141,6 +145,59 @@ class PortalProfilesTests(unittest.TestCase):
             self.assertEqual(response.status_code, 400, values)
             self.assertEqual(load_overrides(self.database), {})
             self.assertFalse(environment_file(self.database).exists())
+
+    def test_distance_save_sends_millimeters_and_can_be_resent(self):
+        self.login()
+        self.publish()
+        url = '/api/admin/configuration'
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as esp32:
+            esp32.bind(('127.0.0.1', 0))
+            esp32.settimeout(3)
+            received = []
+
+            def confirm_distance():
+                for _ in range(2):
+                    payload, sender = esp32.recvfrom(32)
+                    received.append(payload)
+                    esp32.sendto(b'{ "mensaje": "ok" }', sender)
+
+            receiver = threading.Thread(target=confirm_distance, daemon=True)
+            receiver.start()
+            with patch('portal.configuration.ESP32_DISTANCE_PORT', esp32.getsockname()[1]):
+                values = {'proximity_distance_cm': 125.5, 'proximity_esp32_ip': '127.0.0.1'}
+                for updates in (values, {}):
+                    response = self.request(url, {'values': updates}, 'PUT')
+                    self.assertEqual(response.status_code, 200, response.content)
+                    self.assertEqual(response.json()['proximity_sync'], 'confirmed')
+            receiver.join(timeout=3)
+        self.assertEqual(received, [b'{"umbral":1255}', b'{"umbral":1255}'])
+        self.assertEqual(load_overrides(self.database), values)
+        self.assertFalse(self.client.get('/api/status').json()['runtime']['pending_changes'])
+        self.system.assert_not_called()
+
+    def test_distance_validation_and_missing_ack_preserve_local_settings(self):
+        self.login()
+        url = '/api/admin/configuration'
+        response = self.request(url, {'values': {'proximity_distance_cm': 20.5}}, 'PUT')
+        self.assertEqual(response.json()['proximity_sync'], 'missing_ip')
+        with patch('portal.configuration.socket.socket') as create_socket:
+            udp = create_socket.return_value.__enter__.return_value
+            udp.recv.side_effect = TimeoutError()
+            response = self.request(url, {'values': {'proximity_esp32_ip': '192.0.2.32'}}, 'PUT')
+            self.assertEqual(response.json()['proximity_sync'], 'unconfirmed')
+            udp.connect.assert_called_once_with(('192.0.2.32', 5007))
+            udp.send.assert_called_once_with(b'{"umbral":205}')
+            udp.recv.side_effect = None
+            for reply in (b'205', b'{"umbral":205}', b'{"mensaje":"error"}', b'{'):
+                udp.recv.return_value = reply
+                response = self.request(url, {}, 'PUT')
+                self.assertEqual(response.json()['proximity_sync'], 'unconfirmed')
+        for invalid in ({'proximity_distance_cm': 20.55}, {'proximity_distance_cm': 0},
+                        {'proximity_esp32_ip': 'example.test'}):
+            self.assertEqual(self.request(url, {'values': invalid}, 'PUT').status_code, 400)
+        self.assertEqual(load_overrides(self.database), {
+            'proximity_distance_cm': 20.5, 'proximity_esp32_ip': '192.0.2.32',
+        })
 
     def test_csrf_and_origin_checks_protect_advanced_configuration(self):
         self.login()

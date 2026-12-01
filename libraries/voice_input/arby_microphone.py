@@ -65,8 +65,7 @@ class MicrophoneInput:
         self.notify_sensor(False)
         if self.closing:
             return
-        if self.proximity_sensor:
-            self.runtime.interrupt_conversation()
+        # The runtime processes the visit end or reset after any current reply.
         if self.track_visits:
             self.runtime.visit_event('end')
         elif self.proximity_sensor:

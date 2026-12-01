@@ -1,14 +1,19 @@
 """Shared runtime schema and validation, without hardware imports."""
 import math
+from decimal import Decimal
+from ipaddress import IPv4Address
 from types import SimpleNamespace
 
 PROXIMITY_ENTER_SECONDS = 1.0
 PROXIMITY_EXIT_SECONDS = 5.0
+PROXIMITY_MAX_DISTANCE_MM = 65535
 
 FIELDS = {
     "proximity_sensor": (bool, False, None),
     "proximity_enter_seconds": (float, PROXIMITY_ENTER_SECONDS, None),
     "proximity_exit_seconds": (float, PROXIMITY_EXIT_SECONDS, None),
+    "proximity_distance_cm": (float, None, None),
+    "proximity_esp32_ip": (str, None, None),
     "microphone_enabled": (bool, True, None),
     "input_mode": (str, "text", ("text", "voice")),
     "mic_device": (str, "0", None),
@@ -107,6 +112,20 @@ def parse_config(overrides, environment):
             raise ValueError(f"ARBY_{name.upper()} debe ser positivo y finito.")
         mic_values[name] = settings[name]
     config.microphone = SimpleNamespace(**mic_values)
+    config.proximity_distance_mm = None
+    if config.proximity_distance_cm is not None:
+        millimeters = Decimal(str(config.proximity_distance_cm)) * 10
+        if (not millimeters.is_finite() or not 1 <= millimeters <= PROXIMITY_MAX_DISTANCE_MM
+                or millimeters != millimeters.to_integral_value()):
+            raise ValueError("La distancia debe estar entre 0.1 y 6553.5 cm, con hasta un decimal.")
+        config.proximity_distance_mm = int(millimeters)
+    if config.proximity_esp32_ip is not None:
+        try:
+            address = IPv4Address(config.proximity_esp32_ip)
+            if address.is_unspecified or address.is_multicast or address.is_reserved:
+                raise ValueError
+        except ValueError:
+            raise ValueError("Indica la dirección IPv4 del ESP32.") from None
     if not 0 < config.model_cooldown_seconds < float("inf"):
         raise ValueError("ARBY_MODEL_COOLDOWN_SECONDS debe ser positivo y finito.")
     if not 0 < config.bot_timeout < float("inf"):

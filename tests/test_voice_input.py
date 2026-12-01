@@ -108,6 +108,11 @@ class VoiceTests(unittest.TestCase):
             invitation.set_result(None)
             worker._resume_followup()
             self.assertTrue(mic.pipeline.visitor_active)
+            response = Future()
+            response.set_running_or_notify_cancel()
+            runtime.submit_text.return_value = response
+            worker.deliver('Cuéntame una historia')
+            self.assertIs(worker.answer_future, response)
             yield 66.0, b'0'
             yield 70.0, b'0'
             yield 70.9, b'invalido'
@@ -115,8 +120,11 @@ class VoiceTests(unittest.TestCase):
             yield 71.0, None
             self.assertFalse(worker.conversation_active.is_set())
             self.assertFalse(mic.pipeline.visitor_active)
-            runtime.interrupt_conversation.assert_called_once()
+            self.assertTrue(mic.pipeline.capture_paused())
+            runtime.interrupt_conversation.assert_not_called()
             runtime.reset_session.assert_called_once()
+            self.assertTrue(response.running())
+            response.set_result(None)
             yield 72.0, b'1'
             yield 73.0, None
             self.assertTrue(worker.conversation_active.is_set())

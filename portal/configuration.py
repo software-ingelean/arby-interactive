@@ -1,6 +1,8 @@
 """Administrator settings editor: portal storage is the only runtime source."""
 from contextlib import closing
 import json
+import socket
+import threading
 import uuid
 
 from libraries.core.arby_config import FIELDS, parse_config, normalize_legacy_controls
@@ -10,6 +12,32 @@ from libraries.core.arby_configuration import (
 )
 from libraries.core.arby_support import connect, load_overrides, validate_controls
 from portal.configuration_help import CATEGORIES, field_help
+
+ESP32_DISTANCE_PORT = 5007
+ESP32_SETTINGS = {'proximity_distance_cm', 'proximity_esp32_ip'}
+_distance_sync_lock = threading.Lock()
+
+
+def send_proximity_distance(database):
+    # Send the latest committed settings without holding a SQLite write lock.
+    with _distance_sync_lock:
+        config = parse_config(load_overrides(database), {})
+        if config.proximity_distance_mm is None:
+            return None
+        if config.proximity_esp32_ip is None:
+            return 'missing_ip'
+        payload = json.dumps({'umbral': config.proximity_distance_mm}, separators=(',', ':')).encode('utf-8')
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+                udp.settimeout(1.0)
+                udp.connect((config.proximity_esp32_ip, ESP32_DISTANCE_PORT))
+                udp.send(payload)
+                ack = json.loads(udp.recv(128))
+                if isinstance(ack, dict) and ack.get('mensaje') == 'ok':
+                    return 'confirmed'
+        except (OSError, ValueError):
+            pass
+        return 'unconfirmed'
 
 
 def describe(database, environment_path=PROJECT_ENVIRONMENT, system=None):
@@ -75,7 +103,10 @@ def save_configuration(payload, database, environment_path=PROJECT_ENVIRONMENT, 
                 extra[key] = value
         controls = validate_controls(controls)
         parse_config(controls, {})
-        if any(key in EXTRA_FIELDS for key in set(values) | set(reset)):
+        edited = set(values) | set(reset)
+        if edited & EXTRA_FIELDS.keys():
             write_extra(extra, database)
         db.execute('INSERT OR REPLACE INTO support_settings VALUES(1, ?)', (json.dumps(controls),))
-        db.execute('INSERT OR REPLACE INTO support_configuration_revision VALUES(1, ?)', (uuid.uuid4().hex,))
+        if edited - ESP32_SETTINGS:
+            db.execute('INSERT OR REPLACE INTO support_configuration_revision VALUES(1, ?)', (uuid.uuid4().hex,))
+    return send_proximity_distance(database)

@@ -373,7 +373,8 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
         from portal.configuration import PROJECT_ENVIRONMENT, describe, save_configuration
         installed_path = PROJECT_ENVIRONMENT if environment_path is None else environment_path
         if request.method == 'PUT':
-            save_configuration(body(request), database, installed_path, system)
+            sync = save_configuration(body(request), database, installed_path, system)
+            return jsonify({**describe(database, installed_path, system), 'proximity_sync': sync})
         return jsonify(describe(database, installed_path, system))
 
     @route('/api/admin/users', ['GET', 'POST', 'PUT'])

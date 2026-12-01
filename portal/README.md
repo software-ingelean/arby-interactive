@@ -146,8 +146,9 @@ cambio. El ESP puede enviar cada cambio o publicar el estado periódicamente.
   en orden aleatorio y recorre todas antes de repetir. Después del saludo y de
   la pausa contra eco, empieza a escuchar.
 - Con **5 segundos** continuos en `0`, cierra la conversación y vuelve a esperar
-  otro acercamiento. Si vuelve un `1` dentro de ese margen, sigue escuchando o
-  respondiendo en la misma conversación.
+  otro acercamiento. Si Arby está hablando, termina de reproducir su respuesta.
+  Si vuelve un `1` dentro de ese margen, sigue escuchando o respondiendo en
+  la misma conversación.
 
 Puedes ajustar ambos tiempos en la misma sección del portal. Las variables
 equivalentes para la importación inicial son `ARBY_PROXIMITY_ENTER_SECONDS` y
@@ -166,6 +167,34 @@ tiempo acumulado del estado.
 El puerto de origen del ESP no necesita ser 5006. Las respuestas de Arby son
 avisos UDP por cambio de estado, sin confirmación ni reintento; el indicador
 debe comenzar apagado al arrancar.
+
+En **Administración → Escucha y activación**, introduce la IPv4 del ESP32 y la
+distancia de detección en centímetros (hasta un decimal). Al guardar, el portal
+envía un datagrama JSON UTF-8 a `IP-DEL-ESP32:5007`. Por ejemplo, para
+`125.5 cm` envía `{"umbral":1255}`, con un entero en milímetros. Tras guardar
+el umbral en flash, o comprobar que ya estaba guardado, el ESP32 responde
+con `{"mensaje":"ok"}` **desde su puerto 5007 a la IP y el puerto de origen
+del datagrama recibido**. El portal espera hasta un segundo y confirma solo
+si recibe del ESP32 un JSON con el campo `mensaje` igual a `"ok"`. Si falla
+la escritura, el ESP32 omite la confirmación.
+El portal indica si recibió la confirmación. Si falta, puedes volver a pulsar
+**Guardar cambios** para reenviar la distancia. Los tiempos de presencia y
+ausencia se aplican al reiniciar Arby. La distancia confirmada se aplica en el
+ESP32 en el momento.
+
+En el firmware Arduino del ESP32, incorpora
+[`arby_distance_config.h`](../firmware/esp32/arby_distance_config.h):
+
+1. Declara `ArbyDistanceConfig distanceConfig;` junto a tus objetos UDP.
+2. Tras conectar el Wi-Fi, llama a
+   `distanceConfig.begin(arbyIp, defaultDistanceMm)`, pasando la IPv4 de la
+   Raspberry y el umbral original de tu sensor en milímetros. Devuelve si
+   pudo abrir la configuración y el puerto. Al iniciar recupera el umbral de NVS.
+3. Llama a `distanceConfig.poll()` desde `loop()` y usa
+   `distanceConfig.millimeters()` como umbral al evaluar la medición. Sigue
+   enviando el estado de presencia a Arby por el puerto 5005.
+
+Si borras la distancia del portal, el ESP32 conserva el último umbral confirmado.
 
 Para actualizar desde Flask, respalda `config`, instala las nuevas dependencias
 y reinicia los servicios desde el checkout actualizado de la Raspberry:

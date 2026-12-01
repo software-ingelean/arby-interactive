@@ -788,7 +788,7 @@ async function loadConfiguration() {
     row.dataset.configKey = field.key;
     const label = document.createElement('label');
     label.className = 'configuration-key';
-    label.textContent = field.variable;
+    label.textContent = ['proximity_distance_cm', 'proximity_esp32_ip'].includes(field.key) ? field.label : field.variable;
     const input = document.createElement(field.choices || field.type === 'bool' ? 'select' : 'input');
     input.id = `config-${field.key}`;
     label.htmlFor = input.id;
@@ -799,6 +799,7 @@ async function loadConfiguration() {
     } else {
       input.type = field.secret ? 'password' : ['int', 'float'].includes(field.type) ? 'number' : 'text';
       if (input.type === 'number') input.step = field.type === 'int' ? '1' : 'any';
+      if (field.key === 'proximity_distance_cm') input.step = '0.1';
       if (field.min != null) input.min = field.min;
       if (field.max != null) input.max = field.max;
       input.autocomplete = 'off';
@@ -851,12 +852,20 @@ $('configuration-form').addEventListener('submit', event => {
           input.dataset.secret !== 'true' && !['GEMINI_FALLBACK_MODELS', 'ARBY_LOG_FILE'].includes(wrapper.dataset.configKey) && input.value === '' ? null : input.value;
       }
     }
-    await api('/api/admin/configuration', 'PUT', {values, reset});
+    const saved = await api('/api/admin/configuration', 'PUT', {values, reset});
     filled = false;
     dirty = false;
     await loadConfiguration();
     await refresh();
-    notice('Configuración guardada. Usa «Aplicar y reiniciar Arby» para activar los cambios.');
+    if (saved.proximity_sync === 'confirmed') {
+      notice('Configuración guardada. El ESP32 confirmó la distancia. Si cambiaste los tiempos, aplica los cambios y reinicia Arby.');
+    } else if (saved.proximity_sync === 'missing_ip') {
+      notice('Distancia guardada en el portal. Ingresa la IP del ESP32 y vuelve a guardar para enviarla.', true);
+    } else if (saved.proximity_sync === 'unconfirmed') {
+      notice('Distancia guardada en el portal. El ESP32 no confirmó la escritura. Comprueba la conexión y vuelve a guardar.', true);
+    } else {
+      notice('Configuración guardada. Usa «Aplicar y reiniciar Arby» para activar los cambios.');
+    }
   });
 });
 
