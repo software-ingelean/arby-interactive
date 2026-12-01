@@ -1,10 +1,12 @@
 """Bridge microphone recognition to the shared conversation runtime."""
 import logging
+import random
 import socket
 import threading
 import time
 
-from libraries.audio.arby_recordings import REPEAT_PHRASES
+from libraries.audio.arby_recordings import PROXIMITY_GREETINGS, REPEAT_PHRASES
+from libraries.core.arby_config import PROXIMITY_ENTER_SECONDS, PROXIMITY_EXIT_SECONDS
 
 
 class MicrophoneInput:
@@ -17,11 +19,14 @@ class MicrophoneInput:
         self.resume_at = 0.0
         self.error = None
         self.proximity_sensor = getattr(config, "proximity_sensor", False)
+        self.enter_seconds = getattr(config, "proximity_enter_seconds", PROXIMITY_ENTER_SECONDS)
+        self.exit_seconds = getattr(config, "proximity_exit_seconds", PROXIMITY_EXIT_SECONDS)
         self.udp_socket = None
         self.udp_thread = None
         self.sensor_peer = None
-        self.person_nearby = False
         self.closing = False
+        self._greetings = []
+        self._last_greeting = None
         self._repeat_index = 0
         self.track_visits = getattr(runtime, "visit_recorder", None) is not None
         self.pipeline = ArbyPipeline(config, on_question=self.submit,
@@ -46,10 +51,15 @@ class MicrophoneInput:
         if self.track_visits:
             self.runtime.visit_event('start')
         if self.proximity_sensor:
-            return self.runtime.submit_fixed_phrase(
-                '¡Hola! Soy Arby. Acércate y cuéntame, ¿en qué puedo ayudarte?',
-                state='alegres',
-            )
+            if not self._greetings:
+                self._greetings = list(PROXIMITY_GREETINGS)
+                random.shuffle(self._greetings)
+                if self._greetings[-1] == self._last_greeting:
+                    self._greetings[-1], self._greetings[0] = self._greetings[0], self._greetings[-1]
+            greeting = self._greetings[-1]
+            invitation = self.runtime.submit_fixed_phrase(greeting, state='alegres')
+            self._last_greeting = self._greetings.pop()
+            return invitation
 
     def conversation_ended(self):
         self.notify_sensor(False)
@@ -119,24 +129,36 @@ class MicrophoneInput:
         return self
 
     def listen_sensor(self):
+        reported = confirmed = False
+        changed_at = time.monotonic()
         try:
             while not self.stop.is_set() and not self.pipeline.stop_event.is_set():
                 try:
                     payload, sender = self.udp_socket.recvfrom(1024)
                 except socket.timeout:
+                    payload = None
+                now = time.monotonic()
+                if payload is not None:
+                    value = payload.strip()
+                    if value in (b"0", b"1", b"\x00", b"\x01"):
+                        self.sensor_peer = sender[0]
+                        nearby = value in (b"1", b"\x01")
+                        if nearby != reported:
+                            reported, changed_at = nearby, now
+                    else:
+                        self.trace("Paquete UDP ignorado: se esperaba 1 o 0", bytes=len(payload), sender=sender[0])
+
+                # The last reported level remains in effect until the sensor sends a change.
+                delay = self.enter_seconds if reported else self.exit_seconds
+                if reported == confirmed or now - changed_at < delay:
                     continue
-                value = payload.strip() if payload not in (b"\x00", b"\x01") else payload
-                if value not in (b"0", b"1", b"\x00", b"\x01"):
-                    self.trace("Paquete UDP ignorado: se esperaba 1 o 0", bytes=len(payload), sender=sender[0])
-                    continue
-                nearby = value in (b"1", b"\x01")
-                arrived = nearby and not self.person_nearby
-                self.person_nearby = nearby
-                self.sensor_peer = sender[0]
-                if arrived:
-                    self.runtime.interrupt_ambient()
+                if reported:
                     self.pipeline.google_worker.activate_proximity()
-                    self.trace("Presencia detectada por UDP", port=5005, sender=sender[0])
+                    self.trace("Presencia confirmada por UDP", port=5005, sender=self.sensor_peer)
+                else:
+                    self.pipeline.google_worker.close_conversation()
+                    self.trace("Ausencia confirmada por UDP", port=5005, sender=self.sensor_peer)
+                confirmed = reported
         except OSError as exc:
             if not self.stop.is_set() and not self.pipeline.stop_event.is_set():
                 logging.getLogger(__name__).exception("Falló el receptor UDP")

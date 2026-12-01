@@ -132,34 +132,37 @@ devuelven al navegador ni se guardan en SQLite. Respalda ambos archivos y conser
 sus permisos al mover la instalación. Las cuentas del portal se guardan en las tablas de autenticación de Django
 en SQLite y no se importan desde el `.env` del proyecto.
 
-**Sensor de proximidad:** activa `ARBY_PROXIMITY_SENSOR=true` con entrada `voice`
-y micrófono habilitado, o guarda «Activar conversación por proximidad» en
-Administración y aplica/reinicia Arby. Las configuraciones anteriores
-`push_to_talk` / `ARBY_PUSH_TO_TALK` se importan con el nuevo nombre.
-El sensor decide el umbral de distancia y envía por UDP a `0.0.0.0:5005`
-(en la IP de la Raspberry) `1` al detectar una persona y `0` al alejarse;
-se aceptan texto y bytes binarios `0x01` / `0x00`.
-El primer `1` abre la conversación y Arby dice: «¡Hola! Soy Arby. Acércate y
-cuéntame, ¿en qué puedo ayudarte?». Los `1` continuos no repiten la invitación
-ni cierran la conversación. Un `0` permite detectar un nuevo acercamiento;
-no interrumpe una conversación activa. Acercarse durante una conversación
-activa tampoco repite la invitación.
-Antes de detectar presencia se descarta el audio. La captura permanece abierta.
-La conversación permite 60 segundos para preguntar después de la invitación;
-cada respuesta completada renueva ese minuto después del audio y la pausa contra eco.
-Al vencer la ventana se espera un nuevo acercamiento (`0` seguido de `1`).
-Con el sensor desactivado se conserva la activación al oír «Arby».
+**Sensor infrarrojo.** En Administración → Escucha y activación habilita
+«Activar conversación por proximidad» con entrada Voz y micrófono habilitado.
+Guarda los cambios y reinicia Arby. Las configuraciones anteriores
+`push_to_talk` / `ARBY_PUSH_TO_TALK` se importan como `proximity_sensor`.
+
+El sensor envía por UDP a `IP-DE-ARBY:5005` un `1` al detectar una persona y un
+`0` al alejarse. Se aceptan texto y bytes binarios `0x01` / `0x00`.
+Arby toma el último valor válido como el estado del sensor hasta que recibe un
+cambio. El ESP puede enviar cada cambio o publicar el estado periódicamente.
+
+- Con **1 segundo** continuo en `1`, Arby saluda e invita a hablar. Usa 36 frases
+  en orden aleatorio y recorre todas antes de repetir. Después del saludo y de
+  la pausa contra eco, empieza a escuchar.
+- Con **5 segundos** continuos en `0`, cierra la conversación y vuelve a esperar
+  otro acercamiento. Si vuelve un `1` dentro de ese margen, sigue escuchando o
+  respondiendo en la misma conversación.
+
+Puedes ajustar ambos tiempos en la misma sección del portal. Las variables
+equivalentes para la importación inicial son `ARBY_PROXIMITY_ENTER_SECONDS` y
+`ARBY_PROXIMITY_EXIT_SECONDS`. Con activación por voz, decir «Arby» abre la
+conversación y se aplica la ventana de escucha de 60 segundos.
 
 Arby responde por UDP a la **IP del sensor que envió el último estado**,
 siempre al puerto **5006**, con texto ASCII:
 
 - `1`: conversación activa (incluye escucha, consulta al modelo y reproducción).
-- `0`: conversación cerrada por inactividad o al cerrar el micrófono.
+- `0`: conversación cerrada por ausencia confirmada o al cerrar el micrófono.
 
-El ESP debe escuchar UDP en 5006 y puede usar ese estado para encender/apagar el
-indicador. Envía el estado de presencia (`1` o `0`) a `IP-DE-ARBY:5005`;
-puede enviarlo periódicamente: los estados repetidos se ignoran. El umbral de
-distancia y la estabilización de la lectura se configuran en el sensor.
+El ESP debe escuchar UDP en 5006 y puede usar ese estado para encender o apagar
+el indicador. Los paquetes repetidos de presencia o ausencia conservan el
+tiempo acumulado del estado.
 El puerto de origen del ESP no necesita ser 5006. Las respuestas de Arby son
 avisos UDP por cambio de estado, sin confirmación ni reintento; el indicador
 debe comenzar apagado al arrancar.
@@ -549,7 +552,7 @@ Para seguirlo: `tail -F logs/arby.log`; instalado como servicio:
 `sudo journalctl -u arby -f`. Si el archivo no se puede abrir, el error aparece en
 consola y el proceso continúa registrando allí.
 
-Al detectar presencia deben aparecer `Presencia detectada por UDP`,
+Al confirmar presencia deben aparecer `Presencia confirmada por UDP`,
 `[PROXIMIDAD] Presencia recibida; invitando a hablar.`,
 `[VAD] Inicio de voz`, `[VAD] Fin de voz` y `[GOOGLE] Reconocimiento completado`,
 seguidos de las etapas de consulta y reproducción. Los paquetes que no contienen

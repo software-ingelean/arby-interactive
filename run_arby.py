@@ -226,7 +226,6 @@ def main():
             microphone = None
             if args.input_mode == "voice" and args.microphone_enabled:
                 from libraries.voice_input.arby_microphone import MicrophoneInput
-                args.microphone.proximity_sensor = args.proximity_sensor
                 microphone = MicrophoneInput(runtime, args.microphone, stop, input_done)
                 stack.callback(microphone.close)
                 microphone.start()

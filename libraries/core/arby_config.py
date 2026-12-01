@@ -2,8 +2,13 @@
 import math
 from types import SimpleNamespace
 
+PROXIMITY_ENTER_SECONDS = 1.0
+PROXIMITY_EXIT_SECONDS = 5.0
+
 FIELDS = {
     "proximity_sensor": (bool, False, None),
+    "proximity_enter_seconds": (float, PROXIMITY_ENTER_SECONDS, None),
+    "proximity_exit_seconds": (float, PROXIMITY_EXIT_SECONDS, None),
     "microphone_enabled": (bool, True, None),
     "input_mode": (str, "text", ("text", "voice")),
     "mic_device": (str, "0", None),
@@ -96,6 +101,11 @@ def parse_config(overrides, environment):
         raise ValueError("Revisa los límites de captura en Administración → Micrófono y Captura de audio avanzada.")
     if str(mic_values["device"]).isdigit():
         mic_values["device"] = int(mic_values["device"])
+    mic_values["proximity_sensor"] = config.proximity_sensor
+    for name in ("proximity_enter_seconds", "proximity_exit_seconds"):
+        if not 0 < settings[name] < math.inf:
+            raise ValueError(f"ARBY_{name.upper()} debe ser positivo y finito.")
+        mic_values[name] = settings[name]
     config.microphone = SimpleNamespace(**mic_values)
     if not 0 < config.model_cooldown_seconds < float("inf"):
         raise ValueError("ARBY_MODEL_COOLDOWN_SECONDS debe ser positivo y finito.")

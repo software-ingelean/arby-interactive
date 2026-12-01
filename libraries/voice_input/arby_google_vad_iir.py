@@ -292,10 +292,10 @@ class GoogleWorker(threading.Thread):
                         log(f'[REPETIR] No se pudo reproducir el aviso ({type(error).__name__}); revisa audio y grabaciones locales.')
                     else:
                         log('[REPETIR] Aviso terminado; vuelve a escuchar.')
-                    # Give time to repeat if a long STT/TTS operation crossed the
-                    # deadline, but noise reminders never renew the full minute.
-                    grace = min(CONVERSATION_IDLE_SECONDS, max(0, self.followup_seconds))
-                    self.deadline = max(self.deadline or 0, time.monotonic() + grace)
+                    if not self.proximity_sensor:
+                        # Give a short grace period if STT/TTS crossed the deadline.
+                        grace = min(CONVERSATION_IDLE_SECONDS, max(0, self.followup_seconds))
+                        self.deadline = max(self.deadline or 0, time.monotonic() + grace)
                     self.mode = 'COMMAND'
             return
         answer = self.answer_future
@@ -344,6 +344,8 @@ class GoogleWorker(threading.Thread):
 
     @conversation_locked
     def _expire_followup(self, at=None):
+        if self.proximity_sensor:
+            return
         if at is None:
             # Finish an utterance that began inside the minute even if STT runs
             # after the boundary. Waiting segments carry their own start time.
@@ -355,8 +357,7 @@ class GoogleWorker(threading.Thread):
                 and self.repeat_prompt is None and self.answer_future is None
                 and (time.monotonic() if at is None else at) >= self.deadline):
             self.close_conversation()
-            log("[CONVERSACION] Terminó la ventana de escucha. " +
-                ("Esperando presencia por UDP." if self.proximity_sensor else "Esperando 'Arby'."))
+            log("[CONVERSACION] Terminó la ventana de escucha. Esperando 'Arby'.")
 
     @conversation_locked
     def _listen_for_command(self):
@@ -372,9 +373,10 @@ class GoogleWorker(threading.Thread):
                     self.answer_future = invitation
                     self.deadline = None
                     return
-        self.deadline = time.monotonic() + CONVERSATION_IDLE_SECONDS
         self.last_repeat_at = float('-inf')
-        log('[CONVERSACION] Activa durante 60 s; puedes preguntar sin decir Arby.')
+        if not self.proximity_sensor:
+            self.deadline = time.monotonic() + CONVERSATION_IDLE_SECONDS
+            log('[CONVERSACION] Activa durante 60 s; puedes preguntar sin decir Arby.')
 
     def _recognize(self, pcm):
         with self.conversation_lock:
@@ -463,7 +465,7 @@ class GoogleWorker(threading.Thread):
                 if isinstance(future, Future):
                     self.answer_future = future
                     self.deadline = None
-                    log('[CONVERSACION] Esperando respuesta; el minuto comienza al terminar el audio.')
+                    log('[CONVERSACION] Esperando respuesta.')
                 else:
                     # Synchronous consumers (including the standalone diagnostic).
                     self._listen_for_command()
@@ -537,6 +539,8 @@ class ArbyPipeline:
             if (not self._ready.is_set() or self._capturing_voice
                     or self.google_worker.repeat_prompt is not None
                     or self.google_worker.answer_future is not None):
+                return True
+            if self.google_worker.proximity_sensor and self.google_worker.conversation_active.is_set():
                 return True
             with self.google_q.mutex:
                 if self.google_q.unfinished_tasks:

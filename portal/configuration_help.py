@@ -13,7 +13,9 @@ CATEGORIES = [
 HELP = {
     'input_mode': ('Entrada de conversaciones', 'Voz usa el micrófono; texto usa la consola y requiere una terminal interactiva.'),
     'microphone_enabled': ('Habilitar micrófono', 'Abre el dispositivo y captura audio cuando la entrada es Voz. Desactivado impide escuchar, incluso si el sensor de proximidad está activo.'),
-    'proximity_sensor': ('Activar conversación por proximidad', 'Activado: el sensor envía 1 al detectar una persona y 0 al alejarse por UDP en el puerto 5005. Arby invita a hablar una vez por acercamiento. Desactivado: inicia al oír «Arby». Requiere entrada por voz y micrófono habilitado.'),
+    'proximity_sensor': ('Activar conversación por proximidad', 'El sensor envía 1 al detectar una persona y 0 al alejarse por UDP en el puerto 5005. Arby saluda e invita a hablar cuando se confirma la presencia. Requiere entrada por voz y micrófono habilitado.'),
+    'proximity_enter_seconds': ('Tiempo para confirmar presencia', 'Tiempo continuo con señal 1 antes de saludar y abrir la conversación. Debe ser mayor que cero.', None, None, 's'),
+    'proximity_exit_seconds': ('Tiempo para confirmar ausencia', 'Tiempo continuo con señal 0 antes de cerrar la conversación. Si vuelve la señal 1 durante este margen, Arby sigue escuchando o respondiendo.', None, None, 's'),
     'trill': ('Habilitar sensor táctil Trill', 'Permite responder a los toques con frases y gestos. Las zonas del sensor se definen en la configuración de hardware.'),
     'mic_device': ('Dispositivo de entrada', 'Índice PortAudio o nombre del micrófono. Usa la sección Audio para identificarlo; es independiente del altavoz.'),
     'mic_channel': ('Canal del micrófono', 'Elige el canal que recibe la voz en una entrada estéreo. En micrófonos mono se utiliza el único canal disponible.'),
@@ -73,7 +75,7 @@ ADVANCED = {'multiplexing', 'row_address_type', 'matrix_mapping', 'matrix_rgb_se
 
 
 def category_for(key):
-    if key in ('input_mode', 'microphone_enabled', 'proximity_sensor', 'trill'):
+    if key in ('input_mode', 'microphone_enabled', 'trill') or key.startswith('proximity_'):
         return 'input'
     if key in ('mic_device', 'mic_channel', 'mic_language', 'mic_gain_db', 'mic_threshold', 'mic_silence_ms'):
         return 'microphone'

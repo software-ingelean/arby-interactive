@@ -12,6 +12,45 @@ from libraries.core.arby_response import clean_for_speech
 
 RECORDINGS_DIR = Path(__file__).resolve().parents[2] / "assets" / "phrases"
 
+PROXIMITY_GREETINGS = (
+    "¡Hola! Soy Arby. Cuéntame, ¿qué tienes en mente?",
+    "¡Buenas! Qué gusto verte. ¿Charlamos un ratito?",
+    "¡Hola! Soy el Árbol de la Felicidad. ¿Qué te hace sonreír hoy?",
+    "¡Hola! Bienvenido a mi rinconcito. ¿De qué te gustaría hablar?",
+    "¡Buenas! Aquí Arby. Cuéntame cómo va tu día.",
+    "¡Hola, qué alegría tenerte por aquí! ¿Me cuentas algo de ti?",
+    "¡Hola! Quédate un momentico y cuéntame qué te trae por aquí.",
+    "¡Hola! Soy Arby. ¿Tienes alguna pregunta para este árbol?",
+    "¡Buenas! ¿Hacemos una pausa para conversar?",
+    "¡Hola! Justo tenía ganas de charlar. ¿Por dónde empezamos?",
+    "¡Hola! Qué bueno que llegaste. Cuéntame qué estás pensando.",
+    "¡Buenas! Soy Arby. Dime, ¿qué te gustaría descubrir hoy?",
+    "¡Hola! Si traes una duda, soy todo oídos. ¿Qué quieres preguntar?",
+    "¡Hola! Qué gusto saludarte. ¿Me cuentas algo bueno que te pasó hoy?",
+    "¡Buenas! Te habla Arby. ¿Qué tema te da curiosidad?",
+    "¡Hola! Este árbol tiene tiempo para escucharte. ¿Qué me cuentas?",
+    "¡Hola! Si te apetece una charla, yo pongo la sombra. ¿De qué hablamos?",
+    "¡Buenas! ¿Qué tal va todo? Cuéntame, te escucho.",
+    "¡Hola! Soy Arby. Podemos empezar con una pregunta o con un cuento. ¿Qué prefieres?",
+    "¡Hola! Qué gusto que hayas hecho una parada por aquí. ¿Qué te gustaría contarme?",
+    "¡Buenas! ¿Te animas a contarme algo curioso que hayas aprendido?",
+    "¡Hola! Entre tantas ramas siempre hay espacio para una buena conversación. ¿Empezamos?",
+    "¡Hola! Soy Arby. Si pudieras preguntarle cualquier cosa a un árbol, ¿qué sería?",
+    "¡Buenas! Pasa y saluda. ¿Cómo te ha tratado el día?",
+    "¡Hola! Tengo ganas de conocerte. ¿Qué disfrutas hacer cuando tienes tiempo libre?",
+    "¡Hola! Soy Arby. ¿Quieres que te cuente algo o prefieres contarme tú?",
+    "¡Buenas! Qué gusto encontrarnos. ¿Hay algo que quieras conversar conmigo?",
+    "¡Hola! Llegaste justo a tiempo para una charla. ¿Cuál es tu tema favorito?",
+    "¡Hola! Aquí está Arby. ¿Qué te gustaría que exploráramos en esta conversación?",
+    "¡Buenas! Las mejores conversaciones empiezan con un saludo. ¿Qué me dices tú?",
+    "¡Hola! Si tienes ganas de hablar, aquí estoy. ¿Cómo te sientes hoy?",
+    "¡Hola! Qué alegría que te acercaras. Cuéntame qué te gustaría hacer hoy.",
+    "¡Buenas! Soy Arby, tu vecino de hojas verdes. ¿Qué novedad me traes?",
+    "¡Hola! ¿Quieres que charlemos de algo que te apasione? Te escucho.",
+    "¡Hola! Soy Arby. Dime una cosa que siempre hayas querido saber.",
+    "¡Buenas! Gracias por pasar a saludar. ¿Qué historia te gustaría contarme?",
+)
+
 REPEAT_QUESTION = "Perdón, no te escuché bien. ¿Me lo repites?"
 REPEAT_PHRASES = (
     REPEAT_QUESTION,
@@ -65,6 +104,7 @@ def phrases_to_record():
     from libraries.core.arby_touch import PHRASES
 
     phrases = (
+        *PROXIMITY_GREETINGS,
         *REPEAT_PHRASES, SOUND_TEST, BOT_ERROR, BOT_TRY_LATER,
         IDENTITY_CLARIFY, IDENTITY_CHOOSE,
         *EVENT_PHRASES,

@@ -3,16 +3,19 @@ import collections
 from concurrent.futures import Future
 import os
 import queue
+import socket
 import sys
 import io
 import threading
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import numpy as np
 import run_arby
 from tests.runtime_fixture import isolate_runtime
+from libraries.audio.arby_recordings import PROXIMITY_GREETINGS
+from libraries.core.arby_config import parse_config
 from libraries.voice_input.arby_microphone import MicrophoneInput
 
 # Optional voice packages are needed, but PortAudio/hardware are not.
@@ -47,9 +50,9 @@ class VoiceTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         return delivered
 
-    def test_push_to_talk_blocks_recognition_until_button_and_expires(self):
+    def test_proximity_blocks_recognition_until_arrival_and_keeps_listening(self):
         worker = GoogleWorker(queue.Queue(), threading.Event(), 'es-CO', 8,
-                              push_to_talk=True)
+                              proximity_sensor=True)
         worker.recognizer.recognize_google = Mock(return_value='¿Cómo estás?')
         delivered = worker.on_question = Mock()
         worker._recognize(bytes(1024))
@@ -58,13 +61,100 @@ class VoiceTests(unittest.TestCase):
             worker.activation_requested.set()
             worker._activate_requested()
             self.assertTrue(worker.conversation_active.is_set())
-            self.assertEqual(worker.deadline, 160)
+            self.assertIsNone(worker.deadline)
             worker._recognize(bytes(1024))
         delivered.assert_called_once_with('¿Cómo estás?')
         worker._expire_followup(at=160)
+        self.assertTrue(worker.conversation_active.is_set())
+        worker.close_conversation()
         self.assertFalse(worker.conversation_active.is_set())
         worker._recognize(bytes(1024))
         self.assertEqual(worker.recognizer.recognize_google.call_count, 1)
+
+    def test_udp_confirms_presence_and_absence_without_restarting_on_brief_dropout(self):
+        config = parse_config({'proximity_sensor': True}, {}).microphone
+        runtime = Mock(visit_recorder=None)
+        runtime.submit_fixed_phrase.side_effect = lambda *args, **kwargs: Future()
+        stop = threading.Event()
+        mic = MicrophoneInput(runtime, config, stop, threading.Event())
+        mic.pipeline._ready.set()
+        worker = mic.pipeline.google_worker
+        mic.udp_socket = Mock()
+        sender = ("192.0.2.1", 12345)
+        clock = [0.0]
+
+        def frames():
+            yield 0.0, b'1'
+            yield 0.5, b'0'  # Presence shorter than one second.
+            yield 1.0, None
+            self.assertFalse(worker.conversation_active.is_set())
+            runtime.submit_fixed_phrase.assert_not_called()
+            yield 2.0, b'\x01'
+            yield 2.5, b'1\n'
+            yield 2.9, None
+            self.assertFalse(worker.conversation_active.is_set())
+            yield 3.0, None
+            self.assertTrue(worker.conversation_active.is_set())
+            runtime.submit_fixed_phrase.assert_called_once()
+            invitation = worker.answer_future
+            yield 4.0, b'\x00'
+            yield 8.5, None
+            yield 8.9, b'1'
+            yield 65.0, None
+            self.assertIs(worker.answer_future, invitation)
+            runtime.interrupt_conversation.assert_not_called()
+            runtime.submit_fixed_phrase.assert_called_once()
+            runtime.capture_blocked = False
+            invitation.set_result(None)
+            worker._resume_followup()
+            self.assertTrue(mic.pipeline.visitor_active)
+            yield 66.0, b'0'
+            yield 70.0, b'0'
+            yield 70.9, b'invalido'
+            self.assertTrue(worker.conversation_active.is_set())
+            yield 71.0, None
+            self.assertFalse(worker.conversation_active.is_set())
+            self.assertFalse(mic.pipeline.visitor_active)
+            runtime.interrupt_conversation.assert_called_once()
+            runtime.reset_session.assert_called_once()
+            yield 72.0, b'1'
+            yield 73.0, None
+            self.assertTrue(worker.conversation_active.is_set())
+
+        packets = frames()
+
+        def receive(_):
+            packet = next(packets, None)
+            if packet is None:
+                stop.set()
+                raise socket.timeout()
+            clock[0], payload = packet
+            if payload is None:
+                raise socket.timeout()
+            return payload, sender
+
+        mic.udp_socket.recvfrom.side_effect = receive
+        with patch('libraries.voice_input.arby_microphone.time.monotonic', side_effect=lambda: clock[0]):
+            mic.listen_sensor()
+        self.assertEqual(runtime.submit_fixed_phrase.call_count, 2)
+        self.assertNotEqual(*[item.args[0] for item in runtime.submit_fixed_phrase.call_args_list])
+        reply_to = (sender[0], 5006)
+        self.assertEqual(mic.udp_socket.sendto.call_args_list,
+                         [call(b'1', reply_to), call(b'0', reply_to), call(b'1', reply_to)])
+
+    def test_greetings_use_entire_catalog_before_repeating(self):
+        config = parse_config({'proximity_sensor': True}, {}).microphone
+        runtime = Mock(visit_recorder=None)
+        mic = MicrophoneInput(runtime, config, threading.Event(), threading.Event())
+        # Force identical shuffles to exercise the repeat guard between rounds.
+        with patch('libraries.voice_input.arby_microphone.random.shuffle'):
+            for _ in range(len(PROXIMITY_GREETINGS) * 2):
+                mic.conversation_started()
+        greetings = [item.args[0] for item in runtime.submit_fixed_phrase.call_args_list]
+        size = len(PROXIMITY_GREETINGS)
+        self.assertCountEqual(greetings[:size], PROXIMITY_GREETINGS)
+        self.assertCountEqual(greetings[size:], PROXIMITY_GREETINGS)
+        self.assertNotEqual(greetings[size - 1], greetings[size])
 
     def test_activation_preserves_question(self):
         self.assertEqual(wake_match("¡Arbi! ¿Cuánto es 12 + 3?"),
