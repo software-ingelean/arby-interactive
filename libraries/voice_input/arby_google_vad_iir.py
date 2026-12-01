@@ -200,6 +200,7 @@ class GoogleWorker(threading.Thread):
         on_conversation_start=None,
         on_conversation_end=None,
         proximity_sensor=False,
+        on_conversation_cancel=None,
     ):
         super().__init__(daemon=True, name="arby-recognition")
         self.conversation_lock = threading.RLock()
@@ -215,6 +216,7 @@ class GoogleWorker(threading.Thread):
         self.followup_seconds = followup_seconds
         self.on_conversation_start = on_conversation_start
         self.on_conversation_end = on_conversation_end
+        self.on_conversation_cancel = on_conversation_cancel
         self.on_question = on_question
         self.on_unrecognized = on_unrecognized
         self.repeat_prompt = None
@@ -447,6 +449,14 @@ class GoogleWorker(threading.Thread):
             # During an active conversation, mentioning Arby inside a question is
             # ordinary speech. Strip the name only when it starts the utterance.
             leading_wake = bool(re.match(r'^\W*(?:arby|arbi|barbie|army|aby|abby)\b', text, re.IGNORECASE))
+            command = remainder if leading_wake else text
+            if re.fullmatch(r'cancel(?:a|ar) (?:la )?conversacion', normalize_text(command)):
+                if self.mode == 'COMMAND':
+                    self.close_conversation()
+                    if self.on_conversation_cancel:
+                        self.on_conversation_cancel()
+                    log('[CONVERSACION] Cancelada por comando de voz.')
+                return
             if matched and (self.mode == 'WAKE' or leading_wake):
                 log('[ARBY] ACTIVADO')
                 self._listen_for_command()
@@ -475,7 +485,8 @@ class GoogleWorker(threading.Thread):
 
 class ArbyPipeline:
     def __init__(self, args, *, on_question=None, is_paused=None, on_voice_start=None,
-                 on_unrecognized=None, on_conversation_start=None, on_conversation_end=None):
+                 on_unrecognized=None, on_conversation_start=None, on_conversation_end=None,
+                 on_conversation_cancel=None):
         self.args = args
         self.is_paused = is_paused or (lambda: False)
         self.max_utterance_seconds = getattr(args, "max_utterance_seconds", 15.0)
@@ -525,6 +536,7 @@ class ArbyPipeline:
             proximity_sensor=getattr(args, "proximity_sensor", False),
             on_conversation_start=on_conversation_start,
             on_conversation_end=on_conversation_end,
+            on_conversation_cancel=on_conversation_cancel,
             on_unrecognized=on_unrecognized,
             is_paused=self.is_paused,
             request_timeout=getattr(args, "request_timeout", 10.0),

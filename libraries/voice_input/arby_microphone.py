@@ -34,7 +34,8 @@ class MicrophoneInput:
                                      is_paused=self.is_paused,
                                      on_voice_start=self.voice_started,
                                      on_conversation_start=self.conversation_started,
-                                     on_conversation_end=self.conversation_ended)
+                                     on_conversation_end=self.conversation_ended,
+                                     on_conversation_cancel=self.conversation_cancelled)
         self.pipeline.google_worker.debug = getattr(runtime, "debug", None)
         self.thread = threading.Thread(target=self.run, name="arby-microphone", daemon=True)
 
@@ -77,6 +78,11 @@ class MicrophoneInput:
             logging.getLogger(__name__).info("%s %s", message, details or "")
         if debug:
             debug.event('microfono', message, **details)
+
+    def conversation_cancelled(self):
+        # Proximity already queues a reset, and visit tracking resets on the next start.
+        if not self.proximity_sensor and not self.track_visits:
+            self.runtime.reset_session()
 
     def voice_started(self):
         self.trace('Inicio de voz detectado')
