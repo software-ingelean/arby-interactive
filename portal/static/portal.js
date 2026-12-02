@@ -2,18 +2,30 @@
 
 const $ = id => document.getElementById(id);
 const views = {
-  configuration: ['Administración de Arby', 'Módulos, voz, modelos y configuración avanzada.'],
-  debug: ["Depuración de Arby", "Flujo, sensores y registro de ejecución en tiempo real."],
-  visits: ['Visitas de Arby', 'Conversaciones iniciadas durante los eventos.'],
-  overview: ['¿Cómo está Arby?', 'Todo lo esencial, de un vistazo.'],
-  audio: ['Escuchar y hacerse escuchar.', 'Elige los dispositivos que Arby debe recordar.'],
-  experience: ['A su propio ritmo.', 'Prepara el comportamiento y la iluminación para la feria.'],
-  tests: ['Un momento para comprobar.', 'Prueba la voz, las expresiones y los colores de Arby.'],
-  network: ['Siempre cerca.', 'Administra la conexión Wi-Fi y los dispositivos Bluetooth del equipo.'],
-  system: ['Cuidar del equipo.', 'Reinicia o apaga la Raspberry de forma ordenada.'],
+  configuration: ['Administración', ''],
+  debug: ['Diagnóstico', ''],
+  visits: ['Visitas', ''],
+  overview: ['¿Cómo está Arby?', ''],
+  audio: ['Sonido', ''],
+  experience: ['Experiencia', ''],
+  tests: ['Probar Arby', ''],
+  network: ['Conexión', ''],
+  system: ['Encender y apagar', ''],
 };
-const componentNames = {trill: 'Sensores Trill', microphone: 'Micrófono', speaker: 'Altavoz', eyes: 'Ojos', strip: 'Tira de luces'};
-const stateLabels = {ready: 'Funcionando', disabled: 'Desactivado', error: 'Con error', unknown: 'Sin comprobar'};
+
+function icon(name) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  node.setAttribute('class', 'icon');
+  node.setAttribute('viewBox', '0 0 24 24');
+  node.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#icon-${name}`);
+  node.append(use);
+  return node;
+}
+const componentIcons = {trill: 'hand', microphone: 'mic', speaker: 'sound', eyes: 'eyes', strip: 'light'};
+const componentNames = {trill: 'Toques', microphone: 'Micrófono', speaker: 'Altavoz', eyes: 'Ojos', strip: 'Tira de luces'};
+const stateLabels = {ready: 'Listo', disabled: 'Desactivado', error: 'Revisar', unknown: 'Sin datos'};
 let currentRole = null;
 let configurationDirty = false, configurationLoaded = false;
 let csrf = '', dirty = false, filled = false, latest = null, timer = null;
@@ -173,7 +185,7 @@ async function guarded(button, action) {
 
 function pendingLabel() {
   $('pending').textContent = dirty ? 'Tienes ajustes sin guardar.' : latest?.runtime.pending_changes ?
-    'Hay ajustes guardados pendientes de aplicar.' : 'Guardar no interrumpe una conversación.';
+    'Falta aplicar los cambios.' : 'Sin cambios pendientes.';
   $('save-title').textContent = dirty ? 'Cambios sin guardar' : latest?.runtime.pending_changes ? 'Listo para aplicar' : 'Configuración de Arby';
 }
 
@@ -211,24 +223,31 @@ function updateVisibility(runtime) {
 
 function renderComponents(runtime, okay) {
   const list = $('components');
-  list.replaceChildren();
   for (const [key, name] of Object.entries(componentNames)) {
     const component = runtime.components?.[key] || {state: 'unknown', detail: 'Esperando información de Arby.'};
     const state = okay ? component.state : component.state === 'disabled' ? 'disabled' : 'unknown';
-    const card = document.createElement('article');
-    card.className = 'card';
-    const heading = document.createElement('div');
-    heading.className = 'card-head';
-    const title = document.createElement('strong');
-    title.textContent = name;
-    const badge = document.createElement('span');
+    let card = list.querySelector(`[data-component="${key}"]`);
+    if (!card) {
+      card = document.createElement('article');
+      card.className = 'card';
+      card.dataset.component = key;
+      const heading = document.createElement('div');
+      heading.className = 'card-head';
+      const title = document.createElement('strong');
+      title.textContent = name;
+      heading.append(title, document.createElement('span'));
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Ver detalle';
+      details.append(summary, document.createElement('p'));
+      card.append(icon(componentIcons[key]), heading, details);
+      list.append(card);
+    }
+    card.dataset.state = state;
+    const badge = card.querySelector('.card-head span');
     badge.className = `badge ${state}`;
     badge.textContent = stateLabels[state] || stateLabels.unknown;
-    const detail = document.createElement('p');
-    detail.textContent = okay || state === 'disabled' ? component.detail : 'Sin comprobación actual. Revisa Arby antes de probar.';
-    heading.append(title, badge);
-    card.append(heading, detail);
-    list.append(card);
+    card.querySelector('details p').textContent = okay || state === 'disabled' ? component.detail : 'Sin comprobación actual. Revisa Arby antes de probar.';
   }
 }
 
@@ -256,11 +275,12 @@ function renderDemos(tests) {
     const button = document.createElement('button');
     button.className = 'demo-button';
     button.dataset.test = test.id;
+    button.setAttribute('aria-describedby', 'tests-availability');
     const title = document.createElement('strong');
     title.textContent = test.label;
     const detail = document.createElement('span');
-    detail.textContent = test.requires.includes('speaker') ? 'Voz y expresión · escuchar' : test.requires.includes('strip') ? 'Color de la tira · 3 segundos' : 'Expresión · 3 segundos';
-    button.append(title, detail);
+    detail.textContent = test.requires.includes('speaker') ? 'Escuchar' : test.requires.includes('strip') ? 'Luz · 3 s' : 'Ojos · 3 s';
+    button.append(icon(test.requires.includes('speaker') ? 'sound' : test.requires.includes('strip') ? 'light' : 'eyes'), title, detail);
     button.addEventListener('click', () => guarded(button, async () => {
       if (dirty || latest?.runtime.pending_changes) notice('La prueba usa los ajustes actualmente aplicados.');
       await api('/api/tests', 'POST', {kind: test.id});
@@ -277,11 +297,11 @@ function updateTestButtons() {
   const running = latest?.commands.some(command => ['pending', 'running'].includes(command.state) && command.kind !== 'cancel');
   const visitorBusy = runtime?.visitor_busy ?? runtime?.busy;
   const blocked = powerMessage ? 'Las pruebas no están disponibles durante el reinicio o apagado.' :
-    !runtime?.fresh ? 'Sin comunicación reciente con Arby. Comprueba que esté iniciado y que ARBY_SUPPORT esté activado.' :
+    !runtime?.fresh ? 'Sin conexión con Arby.' :
     runtime.state !== 'ready' ? `Arby no está listo (${runtime.state}). Revisa el estado en Resumen o Depuración.` :
     running ? 'Hay una demostración solicitada. Puedes detenerla o esperar a que termine.' :
     visitorBusy ? 'Arby está atendiendo una conversación. Espera a que termine para probar.' : '';
-  $('tests-availability').textContent = blocked || 'Elige una demostración. Si hay una animación automática, la prueba esperará su turno.';
+  $('tests-availability').textContent = blocked || 'Listo para probar.';
   for (const definition of demoCatalog) {
     const button = document.querySelector(`[data-test="${definition.id}"]`);
     const unavailable = definition.requires.filter(key => runtime?.capabilities?.[key] !== true);
@@ -290,7 +310,7 @@ function updateTestButtons() {
     if (button) {
       button.disabled = !ready || visitorBusy || running || unavailable.length > 0;
       button.title = reason;
-      button.querySelector('span').textContent = reason || (definition.requires.includes('speaker') ? 'Voz y expresión · escuchar' : definition.requires.includes('strip') ? 'Color de la tira · 3 segundos' : 'Expresión · 3 segundos');
+      button.querySelector('span').textContent = (!blocked && reason) || (definition.requires.includes('speaker') ? 'Escuchar' : definition.requires.includes('strip') ? 'Luz · 3 s' : 'Ojos · 3 s');
     }
   }
   $('cancel-test').disabled = !ready || !running;
@@ -307,13 +327,13 @@ async function refresh() {
     $('connection').textContent = powerMessage && !powerUntil ? 'Apagado solicitado' : 'Portal conectado';
     $('summary').classList.toggle('error', !okay);
     if (powerMessage && powerUntil && Date.now() > powerUntil) powerMessage = '';
-    $('summary').textContent = powerMessage || (!runtime.fresh ? 'Sin información reciente de Arby. Revisa si está detenido o reinícialo.' :
-      runtime.state === 'starting' ? 'Arby está iniciando…' : runtime.state === 'error' ? 'Arby tuvo un error. Revisa los dispositivos y prueba reiniciarlo.' :
-      runtime.state === 'stopped' ? 'Arby está detenido. Puedes iniciarlo desde Equipo y energía.' : runtime.busy ?
-      'Arby está atendiendo. Espera para hacer pruebas.' : 'Arby está disponible. Todo listo para comprobar el equipo.');
+    $('summary').textContent = powerMessage || (!runtime.fresh ? 'Sin conexión con Arby. Comprueba que esté encendido.' :
+      runtime.state === 'starting' ? 'Arby está iniciando…' : runtime.state === 'error' ? 'Arby necesita atención. Revisa los componentes.' :
+      runtime.state === 'stopped' ? 'Arby está detenido. Ve a Encender y apagar.' : runtime.busy ?
+      'Arby está conversando.' : 'Arby está listo.');
     $('mode-label').textContent = runtime.effective?.ambient?.mode === 'evento' ? 'Modo evento' :
       runtime.effective?.ambient?.mode === 'oficina' ? 'Modo oficina' : 'Modo sin confirmar';
-    $('updated').textContent = runtime.fresh ? 'Estado actualizado' : 'Estado sin actualizar';
+    $('updated').textContent = runtime.fresh ? 'Actualizado ahora' : 'Sin actualizar';
     renderComponents(runtime, okay);
     renderActivity(runtime, okay);
     renderDebug(runtime);
@@ -329,7 +349,7 @@ async function refresh() {
     }
   } catch (error) {
     $('connection').textContent = 'Sin conexión';
-    $('summary').textContent = powerMessage || 'No se pudo consultar Arby. Intentando reconectar…';
+    $('summary').textContent = powerMessage || 'Sin conexión. Reintentando…';
     $('summary').classList.add('error');
     if (latest) { latest.runtime.fresh = false; renderDebug(latest.runtime); renderComponents(latest.runtime, false); renderActivity(latest.runtime, false); }
     updateTestButtons();
@@ -469,6 +489,7 @@ $('settings-form').addEventListener('submit', event => {
     return;
   }
   guarded(event.submitter, async () => {
+    if (configurationDirty) throw new Error('Guarda y aplica primero los cambios de Administración.');
     const value = id => Number($(id).value);
     const rate = value('rate');
     const payload = {
@@ -482,14 +503,31 @@ $('settings-form').addEventListener('submit', event => {
       delete payload.audio;
       payload.controls = Object.fromEntries(Object.entries(payload.controls).filter(([key]) => ['mute', 'rate', 'playback_volume', 'matrix_brightness', 'strip_brightness'].includes(key)));
     }
-    await api('/api/settings', 'PUT', payload);
-    configurationLoaded = false;
-    dirty = false;
-    notice('Ajustes guardados en la Raspberry; se conservan al apagarla. Aplica los cambios cuando Arby esté libre.');
-    await refresh();
-    if (currentRole === 'admin' && currentView() === 'audio') await loadAudio();
+    await saveAndApply(async () => {
+      await api('/api/settings', 'PUT', payload);
+      configurationLoaded = false;
+      dirty = false;
+    });
   });
 });
+
+async function saveAndApply(save) {
+  if (latest?.runtime?.fresh && (latest.runtime.visitor_busy ?? latest.runtime.busy)) {
+    if (!await confirmAction('Guardar y aplicar', 'Arby está conversando. Aplicar los ajustes interrumpirá la conversación. ¿Continuar?')) return;
+  }
+  const saved = await save();
+  try {
+    const result = await api('/api/restart', 'POST', {target: 'arby'});
+    powerMessage = result.message;
+    powerUntil = Date.now() + 12000;
+  } catch (error) {
+    await refresh();
+    throw new Error(`Los ajustes se guardaron, pero no se pudo reiniciar Arby. Pulsa «Guardar y aplicar» para reintentar. ${error.message}`);
+  }
+  await refresh();
+  notice('Ajustes guardados. Arby se está reiniciando para aplicarlos.');
+  return saved;
+}
 
 async function energyAction(target) {
   if ((dirty || configurationDirty) && target === 'arby') { notice('Guarda primero los ajustes que acabas de cambiar.', true); return; }
@@ -512,7 +550,7 @@ async function energyAction(target) {
   }
   updateTestButtons();
 }
-for (const [id, target] of [['apply', 'arby'], ['restart-arby', 'arby'], ['restart-pi', 'raspberry'], ['shutdown-pi', 'shutdown']]) {
+for (const [id, target] of [['restart-arby', 'arby'], ['restart-pi', 'raspberry'], ['shutdown-pi', 'shutdown']]) {
   $(id).addEventListener('click', () => guarded($(id), () => energyAction(target)));
 }
 $('cancel-test').addEventListener('click', () => guarded($('cancel-test'), async () => {
@@ -850,7 +888,6 @@ async function loadConfiguration() {
   configurationDirty = false;
 }
 $('configuration-reload').addEventListener('click', () => guarded($('configuration-reload'), loadConfiguration));
-$('configuration-apply').addEventListener('click', () => guarded($('configuration-apply'), () => energyAction('arby')));
 $('configuration-form').addEventListener('submit', event => {
   event.preventDefault();
   guarded(event.submitter, async () => {
@@ -865,20 +902,21 @@ $('configuration-form').addEventListener('submit', event => {
           input.dataset.secret !== 'true' && !['GEMINI_FALLBACK_MODELS', 'ARBY_LOG_FILE'].includes(wrapper.dataset.configKey) && input.value === '' ? null : input.value;
       }
     }
-    const saved = await api('/api/admin/configuration', 'PUT', {values, reset});
-    filled = false;
-    dirty = false;
-    await loadConfiguration();
-    await refresh();
-    if (saved.proximity_sync === 'confirmed') {
-      notice('Configuración guardada. El ESP32 confirmó la distancia. Si cambiaste los tiempos, aplica los cambios y reinicia Arby.');
-    } else if (saved.proximity_sync === 'missing_ip') {
-      notice('Distancia guardada en el portal. Ingresa la IP del ESP32 y vuelve a guardar para enviarla.', true);
+    const saved = await saveAndApply(async () => {
+      const result = await api('/api/admin/configuration', 'PUT', {values, reset});
+      configurationDirty = false;
+      configurationLoaded = false;
+      filled = false;
+      return result;
+    });
+    if (!saved) return;
+    // Keep hardware synchronization warnings visible after requesting the restart.
+    if (saved.proximity_sync === 'missing_ip') {
+      notice('Ajustes guardados y reinicio solicitado. Falta la IP del ESP32 para enviar la distancia.', true);
     } else if (saved.proximity_sync === 'unconfirmed') {
-      notice('Distancia guardada en el portal. El ESP32 no confirmó la escritura. Comprueba la conexión y vuelve a guardar.', true);
-    } else {
-      notice('Configuración guardada. Usa «Aplicar y reiniciar Arby» para activar los cambios.');
+      notice('Ajustes guardados y reinicio solicitado. El ESP32 no confirmó la distancia; revisa su conexión.', true);
     }
+    await loadConfiguration();
   });
 });
 

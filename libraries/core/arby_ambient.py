@@ -53,7 +53,9 @@ def load_ambient_settings(database=DEFAULT_DATABASE):
     path = Path(database).resolve()
     if not path.exists():
         return AmbientSettings()
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as connection:
+    # Reads may first need to roll back a hot journal after a process crash.
+    # Allow recovery, but do not create a missing database here.
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as connection:
         columns = {row[1] for row in connection.execute('PRAGMA table_info(arby_ambient_settings)')}
         enabled = connection.execute('SELECT phrases_enabled FROM arby_ambient_settings WHERE id=1').fetchone() if 'phrases_enabled' in columns else None
         row = connection.execute(

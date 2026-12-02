@@ -118,8 +118,9 @@ sudo systemctl restart arby-portal.service
 
 ### Guardar y aplicar
 
-Guardar no interrumpe la conversación. **Aplicar y reiniciar Arby** inicia el proceso
-con los valores guardados. Mantén entrada **Voz** para el servicio sin escritorio.
+**Guardar y aplicar** guarda los valores y solicita el reinicio de Arby en una sola
+acción. Si Arby está conversando, pide confirmación antes de guardar. Si falla el
+guardado, no reinicia; si falla el reinicio, los valores quedan guardados para reintentar. Mantén entrada **Voz** para el servicio sin escritorio.
 La captura requiere **Habilitar micrófono**; la voz de salida se controla por
 **Silenciar voz de Arby**. Las frases periódicas se ajustan en Experiencia.
 
@@ -188,7 +189,7 @@ del datagrama recibido**. El portal espera hasta un segundo y confirma solo
 si recibe del ESP32 un JSON con el campo `mensaje` igual a `"ok"`. Si falla
 la escritura, el ESP32 omite la confirmación.
 El portal indica si recibió la confirmación. Si falta, puedes volver a pulsar
-**Guardar cambios** para reenviar la distancia. Los tiempos de presencia y
+**Guardar y aplicar** para reenviar la distancia. Los tiempos de presencia y
 ausencia se aplican al reiniciar Arby. La distancia confirmada se aplica en el
 ESP32 en el momento.
 
@@ -250,8 +251,8 @@ comprobar» hasta completar reproducción sin error, y el operador debe confirma
 que se escucha. Con el proceso detenido o el estado de más de ocho segundos,
 los componentes dejan de mostrarse como operativos.
 
-Guardar no reinicia nada. «Aplicar y reiniciar Arby» interrumpe la conversación,
-libera los recursos y vuelve a iniciar con los ajustes guardados en el portal.
+«Guardar y aplicar» guarda los ajustes y reinicia Arby para activarlos.
+Si hay una conversación activa, solicita confirmación antes de continuar.
 Sin una selección de audio por identidad, se usan los dispositivos configurados
 en Administración. Restablecer un campo recupera el valor predeterminado de Arby.
 
@@ -312,7 +313,7 @@ actual de entrada o la ruta ALSA actual para salida:
   otro dispositivo. El servicio puede reintentar su arranque hasta que vuelva.
 - Elegir «Usar dispositivo de Administración» usa el dispositivo guardado en Administración para ese rol.
 - La resolución se hace al iniciar Arby. Después de cambiar o reconectar hardware,
-  usa «Aplicar y reiniciar Arby»; no se reabre el micrófono en medio de una frase.
+  usa «Guardar y aplicar»; no se reabre el micrófono en medio de una frase.
 
 El indicador de nivel es RMS de la entrada S32 normalizada y del canal seleccionado;
 se actualiza con la telemetría, sin guardar muestras. No mide el volumen del altavoz.
@@ -331,10 +332,58 @@ sudo install -o root -g root -m 644 portal/deploy/arby-system.py /usr/local/libe
 sudo systemctl restart arby-portal.service arby.service
 ```
 
-No cambió la regla sudoers ni las plantillas de servicios. La tabla de preferencias
+La regla sudoers no cambia. Comprueba que los servicios instalados incluyan
+`Group=arby-support` y `UMask=0007`, como las plantillas actuales; `git pull` no
+actualiza las copias de `/etc/systemd/system`. La tabla de preferencias
 se crea automáticamente al iniciar el portal o la telemetría; los ajustes existentes
 se conservan. Recarga el navegador para obtener las nuevas vistas. Prueba el apagado
 solo cuando puedas volver a encender físicamente la Raspberry.
+
+### SQLite: `attempt to write a readonly database`
+
+Arby y el portal escriben en la misma base con usuarios distintos. Ambos servicios
+deben usar `Group=arby-support` y `UMask=0007`; `config` debe tener grupo
+`arby-support` y modo `2770`. La base **y sus archivos auxiliares** deben permitir
+escritura al grupo. Una lectura también puede fallar si SQLite necesita recuperar
+un journal dejado por una interrupción. No borres la base ni los archivos
+`-journal`, `-wal` o `-shm`.
+
+Para reparar una instalación existente, detén también cualquier ejecución manual
+de Arby y ejecuta desde el checkout:
+
+```bash
+sudo systemctl stop arby.service arby-portal.service
+sudo sh portal/deploy/repair-database-permissions.sh
+sudo systemctl edit arby.service
+```
+
+En el editor agrega este bloque (conserva cualquier configuración previa):
+
+```ini
+[Service]
+Group=arby-support
+UMask=0007
+```
+
+Repite `sudo systemctl edit arby-portal.service` con el mismo bloque. Comprueba
+además que el portal permita escribir en la ruta absoluta de `config` mediante
+`ReadWritePaths`, como en su plantilla. Después:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart arby.service arby-portal.service
+sudo systemctl status arby.service arby-portal.service
+sudo journalctl -u arby-portal.service -n 50 --no-pager
+```
+
+El script conserva los datos y solo cambia el grupo y los permisos del directorio,
+la base y los auxiliares existentes. Si el error continúa, inspecciona
+`sudo systemctl cat arby.service arby-portal.service`, `namei -l
+config/arby_settings.sqlite3` y `findmnt -T config`: una restricción de systemd o
+un sistema de archivos montado en solo lectura también puede impedir escribir.
+Para ejecuciones manuales como root que compartan esta base, usa
+`sudo sh -c 'umask 0007; exec .venv/bin/python run_arby.py'` desde el proyecto,
+de modo que los auxiliares nuevos permitan escritura al grupo heredado de `config`.
 
 ## Instalación en Raspberry Pi OS
 
@@ -471,15 +520,13 @@ sudo systemctl restart arby-portal.service
 
 ## Ajustes guardados y frases periódicas
 
-**Guardar ajustes** escribe en `config/arby_settings.sqlite3`, dentro del proyecto.
+**Guardar y aplicar** escribe en `config/arby_settings.sqlite3`, dentro del proyecto.
 Los ajustes de audio, comportamiento, voz e iluminación sobreviven al cierre del
-navegador, al reinicio de los servicios y al apagado de la Raspberry. **Aplicar y
-reiniciar Arby** carga esos ajustes en la ejecución actual. No elimines esta base
+navegador, al reinicio de los servicios y al apagado de la Raspberry. El mismo botón reinicia Arby para cargar esos ajustes. No elimines esta base
 de datos al actualizar el proyecto; portal y Arby deben usar el mismo checkout.
 
-En **Experiencia → Comportamiento**, desmarca **Activar lectura de sensores Trill**
-para detener la lectura y las reacciones táctiles. Pulsa **Guardar ajustes** y luego
-**Aplicar y reiniciar Arby**. Con la opción desactivada no se inicializa el lector
+En **Experiencia → Comportamiento**, desmarca **Responder a los toques**
+para detener la lectura y las reacciones táctiles. Pulsa **Guardar y aplicar**. Con la opción desactivada no se inicializa el lector
 Trill. La preferencia se conserva tras apagar el equipo y prevalece sobre
 la preferencia **Habilitar sensor táctil Trill** del portal. Para reactivar los sensores, marca la opción, guarda y aplica.
 
