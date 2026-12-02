@@ -126,11 +126,12 @@ class AmbientAudio:
     """Play local effects synchronously from the runtime's audio worker."""
 
     def __init__(self, *, ffplay=None, audio_driver=None, audio_device=None,
-                 player_context=None):
+                 player_context=None, playback_volume=100):
         self.ffplay = ffplay or "ffplay"
         self.audio_driver = audio_driver
         self.audio_device = audio_device
         self.player_context = player_context
+        self.playback_volume = playback_volume
 
     def play(self, kind, cancel):
         filenames = {"whistle": "silbido.wav", "hum": "tarareo.wav"}
@@ -152,7 +153,7 @@ class AmbientAudio:
             if self.audio_driver == "pulseaudio":
                 env["PULSE_SINK"] = self.audio_device
         command = [self.ffplay, "-hide_banner", "-loglevel", "error", "-nodisp", "-autoexit",
-                   "-af", "aformat=sample_rates=48000:channel_layouts=stereo", str(clip)]
+                   "-volume", str(self.playback_volume), "-af", "aformat=sample_rates=48000:channel_layouts=stereo", str(clip)]
         deadline = time.monotonic() + 10
         with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL,
                               stderr=subprocess.PIPE, **options) as player:

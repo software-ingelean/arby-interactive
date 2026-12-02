@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Arby · Centro de soporte</title>
-  <link rel="stylesheet" href="/static/portal.css?v=users-modal-1">
-  <script src="/static/portal.js?v=users-modal-1" defer></script>
+  <link rel="stylesheet" href="/static/portal.css?v=playback-volume-1">
+  <script src="/static/portal.js?v=playback-volume-1" defer></script>
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -36,7 +36,7 @@
         <a href="#audio" data-nav="audio"><span aria-hidden="true">♫</span> Audio y dispositivos</a>
         <a href="#experience" data-nav="experience"><span aria-hidden="true">✧</span> Experiencia</a>
         <a href="#tests" data-nav="tests"><span aria-hidden="true">▷</span> Pruebas y demos</a>
-        <a href="#network" data-nav="network" data-admin><span aria-hidden="true">⌁</span> Conexión</a>
+        <a href="#network" data-nav="network"><span aria-hidden="true">⌁</span> Conexión</a>
         <a href="#system" data-nav="system" data-admin><span aria-hidden="true">⏻</span> Equipo y energía</a>
         <a href="#configuration" data-nav="configuration" data-admin><span aria-hidden="true">⚙</span> Administración</a>
       </nav>
@@ -96,7 +96,7 @@
           <p class="hint">Para usar un altavoz Bluetooth, conéctalo primero en <a href="#network">Conexión</a> y pulsa Buscar dispositivos. Se muestran las salidas de audio disponibles.</p><p id="audio-discovery" class="hint section-note">Buscando dispositivos de la Raspberry…</p>
           <div class="two-columns">
             <fieldset data-admin class="panel device-panel"><legend>01 · Micrófono</legend><div class="device-symbol" aria-hidden="true">♫</div><h2>¿Por dónde escucha?</h2><label for="input-device">Dispositivo de entrada</label><select id="input-device"><option value="">Usar valor de Administración</option></select><p id="input-preference" class="device-state">Sin predeterminado seleccionado.</p><p id="input-active" class="hint">En uso: sin confirmar.</p><label for="mic-channel">Canal de captura</label><select id="mic-channel"><option value="left">Izquierdo / mono</option><option value="right">Derecho</option></select><label for="gain">Ganancia del micrófono (dB)</label><input id="gain" type="number" min="-30" max="36" step="0.5" required><p class="hint">Aumenta poco a poco. Mucha ganancia también amplifica el ruido.</p></fieldset>
-            <fieldset class="panel device-panel"><legend>02 · Altavoz</legend><div class="device-symbol" aria-hidden="true">◖</div><h2>¿Por dónde habla?</h2><label data-admin for="output-device">Dispositivo de salida</label><select data-admin id="output-device"><option value="">Usar valor de Administración</option></select><p data-admin id="output-preference" class="device-state">Sin predeterminado seleccionado.</p><p data-admin id="output-active" class="hint">En uso: sin confirmar.</p><label class="check"><input id="voice-on" type="checkbox"> Activar la voz de Arby</label><label for="rate">Velocidad de voz (%)</label><input id="rate" type="number" min="-50" max="100" step="1" required><p class="hint">0 es velocidad normal; un valor mayor hace que hable más rápido.</p></fieldset>
+            <fieldset class="panel device-panel"><legend>02 · Altavoz</legend><div class="device-symbol" aria-hidden="true">◖</div><h2>¿Por dónde habla?</h2><label data-admin for="output-device">Dispositivo de salida</label><select data-admin id="output-device"><option value="">Usar valor de Administración</option></select><p data-admin id="output-preference" class="device-state">Sin predeterminado seleccionado.</p><p data-admin id="output-active" class="hint">En uso: sin confirmar.</p><label class="check"><input id="voice-on" type="checkbox"> Activar la voz de Arby</label><label for="playback-volume">Volumen de Arby</label><div class="actions"><button id="volume-down" type="button" class="secondary" aria-label="Bajar volumen">−</button><input id="playback-volume" type="range" min="0" max="100" step="1" value="100" aria-describedby="volume-hint"><button id="volume-up" type="button" class="secondary" aria-label="Subir volumen">+</button><output id="playback-volume-value" for="playback-volume" aria-live="polite">100 %</output></div><p id="volume-hint" class="hint">Controla la voz y los sonidos de Arby. 0 % silencia el audio. Guarda y aplica los cambios cuando Arby esté libre.</p><label for="rate">Velocidad de voz (%)</label><input id="rate" type="number" min="-50" max="100" step="1" required><p class="hint">0 es velocidad normal; un valor mayor hace que hable más rápido.</p></fieldset>
           </div>
           <div class="callout"><strong>Una elección que Arby recuerda</strong><p>Se guarda la identidad del equipo, no su posición en la lista. Si cambia de número al reiniciar, Arby vuelve a buscarlo. Si no está conectado, te lo indicará.</p><p class="hint">Sin número de serie se distingue primero por puerto y después por modelo, solo si hay una coincidencia única. Conecta el dispositivo y aplica los ajustes para volver a abrir el audio.</p></div>
           <article class="panel live-audio"><div><h2>¿Está llegando sonido?</h2><p id="audio-mic-activity">Habla cerca del micrófono y observa el nivel.</p></div><meter id="audio-meter" min="0" max="100" value="0">0</meter><a class="text-link" href="#tests">Abrir pruebas ↗</a></article>

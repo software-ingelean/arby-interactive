@@ -262,3 +262,6 @@ footer { display: flex; justify-content: space-between; gap: 15px; color: #8a958
 
 #users-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
 #users-error { color: #895439; }
+
+#playback-volume { flex: 1; width: auto; min-width: 80px; padding: 0; accent-color: var(--green); }
+#playback-volume-value { min-width: 4em; text-align: center; }

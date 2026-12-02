@@ -88,7 +88,7 @@ class PortalHandler(WSGIHandler):
 
 urlpatterns = []
 
-COMMERCIAL_CONTROLS = {'mute', 'rate', 'matrix_brightness', 'strip_brightness'}
+COMMERCIAL_CONTROLS = {'mute', 'rate', 'playback_volume', 'matrix_brightness', 'strip_brightness'}
 
 SYSTEM_HELPER = ['/usr/bin/sudo', '-n', '/usr/bin/python3', '-I', '/usr/local/libexec/arby-system.py']
 
@@ -161,7 +161,9 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
                         return JsonResponse({'error': 'Introduce la clave de soporte.'}, status=401)
                     if role == 'comercial':
                         allowed = url in ('/api/status', '/api/logout', '/api/visits', '/api/visits/export.csv',
-                                          '/api/settings', '/api/tests', '/api/tests/cancel', '/api/restart')
+                                          '/api/settings', '/api/tests', '/api/tests/cancel', '/api/restart',
+                                          '/api/network', '/api/network/connect', '/api/bluetooth',
+                                          '/api/bluetooth/<str:operation>')
                         if not allowed:
                             return JsonResponse({'error': 'Esta opción requiere el perfil admin.'}, status=403)
                 try:

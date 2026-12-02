@@ -129,7 +129,7 @@ async function showPortal() {
 
 function currentView() {
   const value = location.hash.slice(1);
-  return Object.hasOwn(views, value) && (currentRole === 'admin' || !['debug', 'network', 'system', 'configuration'].includes(value)) ? value : 'overview';
+  return Object.hasOwn(views, value) && (currentRole === 'admin' || !['debug', 'system', 'configuration'].includes(value)) ? value : 'overview';
 }
 
 function navigate() {
@@ -188,6 +188,8 @@ function fill(data) {
   $('invitation-max').value = ambient.invitation_max_seconds;
   $('voice-on').checked = !controls.mute;
   $('trill-enabled').checked = Boolean(controls.trill);
+  $('playback-volume').value = controls.playback_volume ?? 100;
+  updateVolumeLabel();
   $('rate').value = parseInt(controls.rate, 10);
   $('gain').value = controls.mic_gain_db;
   $('mic-channel').value = controls.mic_channel || 'left';
@@ -441,6 +443,17 @@ $('logout').addEventListener('click', () => guarded($('logout'), async () => {
   filled = false;
   showLogin();
 }));
+function updateVolumeLabel() {
+  $('playback-volume-value').textContent = `${$('playback-volume').value} %`;
+}
+$('playback-volume').addEventListener('input', updateVolumeLabel);
+for (const [id, delta] of [['volume-down', -10], ['volume-up', 10]]) {
+  $(id).addEventListener('click', () => {
+    const slider = $('playback-volume');
+    slider.value = Math.max(0, Math.min(100, Number(slider.value) + delta));
+    slider.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+}
 $('settings-form').addEventListener('input', () => {
   dirty = true;
   pendingLabel();
@@ -461,13 +474,13 @@ $('settings-form').addEventListener('submit', event => {
     const payload = {
       ambient: {mode: $('mode').value, phrases_enabled: $('phrases-enabled').checked, gesture_min_seconds: value('gesture-min'), gesture_max_seconds: value('gesture-max'),
         invitation_min_seconds: value('invitation-min'), invitation_max_seconds: value('invitation-max')},
-      controls: {trill: $('trill-enabled').checked, mute: !$('voice-on').checked, rate: `${rate >= 0 ? '+' : ''}${rate}%`, mic_gain_db: value('gain'),
+      controls: {trill: $('trill-enabled').checked, mute: !$('voice-on').checked, rate: `${rate >= 0 ? '+' : ''}${rate}%`, playback_volume: value('playback-volume'), mic_gain_db: value('gain'),
         mic_channel: $('mic-channel').value, matrix_brightness: value('matrix-brightness'), strip_brightness: value('strip-brightness')},
       audio: audioDraft,
     };
     if (currentRole === 'comercial') {
       delete payload.audio;
-      payload.controls = Object.fromEntries(Object.entries(payload.controls).filter(([key]) => ['mute', 'rate', 'matrix_brightness', 'strip_brightness'].includes(key)));
+      payload.controls = Object.fromEntries(Object.entries(payload.controls).filter(([key]) => ['mute', 'rate', 'playback_volume', 'matrix_brightness', 'strip_brightness'].includes(key)));
     }
     await api('/api/settings', 'PUT', payload);
     configurationLoaded = false;

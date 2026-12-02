@@ -53,6 +53,7 @@ class TTSConfig:
     rate: str = "+12%"
     pitch: str = "+0Hz"
     volume: str = "+0%"
+    playback_volume: int = 100
     ffplay_path: str = "ffplay"
     timeout_seconds: float = 120.0
     max_text_chars: int = 4000
@@ -63,6 +64,8 @@ class TTSConfig:
     audio_device: str | None = None
 
     def __post_init__(self):
+        if type(self.playback_volume) is not int or not 0 <= self.playback_volume <= 100:
+            raise ValueError("Invalid playback volume.")
         if self.timeout_seconds <= 0 or self.max_text_chars < 1 or self.max_prefetch_bytes < 1:
             raise ValueError("Invalid timeout or text limit.")
 
@@ -382,7 +385,7 @@ class ArbyTTS:
             audio_path.write_bytes(data)
             del data
             command = [self._player, "-hide_banner", "-loglevel", "error", "-nodisp",
-                       "-autoexit", "-af", "aformat=sample_rates=48000:channel_layouts=stereo",
+                       "-autoexit", "-volume", str(self.config.playback_volume), "-af", "aformat=sample_rates=48000:channel_layouts=stereo",
                        str(audio_path)]
             process = None
             stderr_task = None

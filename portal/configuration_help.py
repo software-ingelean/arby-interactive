@@ -35,6 +35,7 @@ HELP = {
     'mic_max_utterance_seconds': ('Duración máxima de una frase', 'Fuerza el envío del audio al llegar al límite, aunque continúe la voz.', 1, 60, 's'),
     'mute': ('Silenciar voz de Arby', 'Desactiva la reproducción de respuestas. La conversación y las salidas visuales continúan.'),
     'voice': ('Voz de Arby', 'Identificador de Edge TTS, por ejemplo es-MX-JorgeNeural. Vacío usa la voz predeterminada.'),
+    'playback_volume': ('Volumen de Arby', 'Volumen de reproducción de la voz y los sonidos. Guarda y aplica los cambios.', 0, 100, '%'),
     'rate': ('Velocidad de la voz', 'Porcentaje con signo: +8% acelera y -12% hace la voz más lenta. Rango: -50% a +100%.'),
     'pitch': ('Tono de la voz', 'Variación con signo en Hz, por ejemplo +0Hz o +15Hz. Un valor positivo hace la voz más aguda.'),
     'ffplay': ('Ruta del reproductor', 'Ruta del ejecutable ffplay. Vacío permite localizarlo automáticamente en el sistema.'),

@@ -63,8 +63,8 @@ Las sesiones usan memoria del proceso. Mantén un único proceso Waitress con su
 hilos; reiniciar el portal cierra las sesiones.
 
 Los perfiles corresponden a los grupos de Django **Admin** y **Comercial**.
-Comercial conserva acceso a resumen, visitas, demos, ajustes básicos y reinicio de
-Arby. Admin también puede gestionar configuración avanzada, dispositivos, conexión,
+Comercial conserva acceso a resumen, visitas, demos, ajustes básicos, conexión
+Wi-Fi y Bluetooth y reinicio de Arby. Admin también puede gestionar configuración avanzada, dispositivos de audio,
 energía, depuración y usuarios.
 
 En una base sin usuarios se carga `portal/fixtures/initial_users.json`:
@@ -207,7 +207,7 @@ sudo systemctl restart arby-portal.service arby.service
 Conserva los extras que use tu instalación y `--inexact` para no retirar bindings
 locales como `rgbmatrix`. La unidad conserva su compatibilidad; para consultar `.env` protegido, actualiza
 el ayudante como se indica arriba. El primer arranque crea las dos cuentas iniciales si no hay usuarios. Recarga el navegador. Comprueba que
-comercial no puede acceder a Administración, Conexión ni acciones de la Raspberry,
+comercial puede gestionar Conexión (Wi-Fi y Bluetooth), pero no puede acceder a Administración ni acciones de la Raspberry,
 y que admin conserva la configuración instalada. La migración del portal no cambia
 el comportamiento síncrono de las operaciones existentes de red y Bluetooth.
 
@@ -591,3 +591,11 @@ Usa `ARBY_LOG_LEVEL=WARNING` para mostrar solo advertencias y errores, o
 `ARBY_LOG_LEVEL=OFF` para desactivar el logging de Arby (consola y archivo).
 Configura el nivel en **Administración → Diagnóstico y soporte** y reinicia Arby. La salida directa de otras librerías
 o del servicio puede seguir apareciendo en journal.
+
+## Volumen de Arby
+
+En **Audio y dispositivos → Altavoz**, Admin y Comercial pueden ajustar el volumen
+entre 0 y 100 % con la barra o los botones − y + (pasos de 10 puntos).
+Pulsa **Guardar** y aplica los cambios cuando Arby esté libre. El valor se conserva
+al reiniciar y controla la voz, las grabaciones y los sonidos de evento de Arby.
+0 % silencia la reproducción; 100 % conserva el nivel original del audio.

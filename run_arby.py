@@ -199,6 +199,7 @@ def main():
                     from libraries.audio.arby_tts import ArbyTTS, TTSConfig
                     overrides = {name: value for name, value in {
                         "voice": args.voice, "rate": args.rate, "pitch": args.pitch,
+                        "playback_volume": args.playback_volume,
                         "ffplay_path": args.ffplay, "audio_driver": args.audio_driver,
                         "audio_device": args.audio_device}.items() if value is not None}
                     support.checkpoint("Inicializando ArbyTTS", "run_arby.py · main → ArbyTTS")
@@ -209,7 +210,7 @@ def main():
                 if event_mode and not args.mute:
                     ambient_audio = AmbientAudio(
                         ffplay=args.ffplay, audio_driver=args.audio_driver,
-                        audio_device=args.audio_device,
+                        audio_device=args.audio_device, playback_volume=args.playback_volume,
                         player_context=getattr(tts, "_player_context", None),
                     )
                 from libraries.core.arby_visits import VisitRecorder

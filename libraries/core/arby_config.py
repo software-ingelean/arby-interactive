@@ -48,6 +48,7 @@ FIELDS = {
     "bot_timeout": (float, 30.0, None),
     "voice": (str, None, None),
     "rate": (str, None, None),
+    "playback_volume": (int, 100, None),
     "pitch": (str, None, None),
     "ffplay": (str, None, None),
     "audio_driver": (str, None, None),
@@ -141,4 +142,6 @@ def parse_config(overrides, environment):
         raise ValueError("Revisa ARBY_STRIP_GPIO (>=0), ARBY_STRIP_LEDS (>0) y ARBY_STRIP_BRIGHTNESS (0–100).")
     if not 1 <= config.matrix_brightness <= 100:
         raise ValueError("ARBY_MATRIX_BRIGHTNESS debe estar entre 1 y 100.")
+    if not 0 <= config.playback_volume <= 100:
+        raise ValueError("ARBY_PLAYBACK_VOLUME debe estar entre 0 y 100.")
     return config
