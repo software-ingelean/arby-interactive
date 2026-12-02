@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Arby · Mi Arby</title>
-  <link rel="stylesheet" href="/static/portal.css?v=friendly-portal-2">
-  <script src="/static/portal.js?v=friendly-portal-2" defer></script>
+  <link rel="stylesheet" href="/static/portal.css?v=friendly-portal-3">
+  <script src="/static/portal.js?v=friendly-portal-3" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-definitions" aria-hidden="true"><defs><symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol><symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="icon-visits" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6m1 5a5 5 0 0 1 3 4v2"/></symbol><symbol id="icon-sound" viewBox="0 0 24 24"><path d="m11 4-6 5H2v6h3l6 5ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol><symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5ZM20 2v4m-2-2h4"/></symbol><symbol id="icon-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></symbol><symbol id="icon-wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-10 4a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r=".6"/></symbol><symbol id="icon-power" viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol><symbol id="icon-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol><symbol id="icon-hand" viewBox="0 0 24 24"><path d="M8 12V5a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v9c0 4-3 7-7 7h-1c-2 0-4-1-5-3l-4-6a2 2 0 0 1 3-2l2 2"/></symbol><symbol id="icon-eyes" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="icon-light" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9Z"/></symbol></defs></svg>
@@ -37,7 +37,7 @@
         <a href="#experience" data-nav="experience"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-spark"/></svg> Experiencia</a>
         <a href="#tests" data-nav="tests"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-play"/></svg> Probar Arby</a>
         <a href="#network" data-nav="network"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-wifi"/></svg> Conexión</a>
-        <a href="#system" data-nav="system" data-admin><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-power"/></svg> Encender y apagar</a>
+        <a href="#system" data-nav="system"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-power"/></svg> Encender y apagar</a>
         <a href="#debug" data-nav="debug" data-admin><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-activity"/></svg> Diagnóstico</a>
         <a href="#configuration" data-nav="configuration" data-admin><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-settings"/></svg> Administración</a>
       </nav>
@@ -158,7 +158,7 @@
       <section data-view="system" id="view-system" hidden>
         <div class="energy-grid">
           <article class="panel"><span class="energy-symbol" aria-hidden="true">↻</span><h2>Reiniciar Arby</h2><p>Vuelve a iniciar la aplicación y aplica los ajustes guardados. El panel permanece abierto.</p><button id="restart-arby" class="secondary">Reiniciar aplicación</button></article>
-          <article class="panel"><span class="energy-symbol" aria-hidden="true">⟳</span><h2>Reiniciar el equipo</h2><p>Reinicia todo el equipo. El panel se desconectará durante el arranque.</p><button id="restart-pi" class="secondary">Reiniciar equipo</button></article>
+          <article class="panel" data-admin><span class="energy-symbol" aria-hidden="true">⟳</span><h2>Reiniciar el equipo</h2><p>Reinicia todo el equipo. El panel se desconectará durante el arranque.</p><button id="restart-pi" class="secondary">Reiniciar equipo</button></article>
           <article class="panel poweroff-panel"><span class="energy-symbol" aria-hidden="true">⏻</span><h2>Apagar el equipo</h2><p>Finaliza los servicios y apaga el sistema. Para volver a usarlo, habrá que encender la Raspberry físicamente.</p><button id="shutdown-pi" class="danger">Apagar equipo</button></article>
         </div>
         <div class="callout"><strong>Antes de retirar la alimentación</strong><p>Espera a que el sistema termine de apagarse. Que el panel deje de responder no confirma por sí solo que el apagado haya finalizado.</p></div>

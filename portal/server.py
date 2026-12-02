@@ -161,7 +161,7 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
                         return JsonResponse({'error': 'Introduce la clave de soporte.'}, status=401)
                     if role == 'comercial':
                         allowed = url in ('/api/status', '/api/logout', '/api/visits', '/api/visits/export.csv',
-                                          '/api/settings', '/api/tests', '/api/tests/cancel', '/api/restart',
+                                          '/api/settings', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
                                           '/api/network', '/api/network/connect', '/api/bluetooth',
                                           '/api/bluetooth/<str:operation>')
                         if not allowed:

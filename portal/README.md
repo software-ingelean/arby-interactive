@@ -64,8 +64,9 @@ hilos; reiniciar el portal cierra las sesiones.
 
 Los perfiles corresponden a los grupos de Django **Admin** y **Comercial**.
 Comercial conserva acceso a resumen, visitas, demos, ajustes básicos, conexión
-Wi-Fi y Bluetooth y reinicio de Arby. Admin también puede gestionar configuración avanzada, dispositivos de audio,
-energía, depuración y usuarios.
+Wi-Fi y Bluetooth, reinicio de Arby y apagado del equipo. Admin también puede
+reiniciar toda la Raspberry y gestionar configuración avanzada, dispositivos de audio,
+depuración y usuarios.
 
 En una base sin usuarios se carga `portal/fixtures/initial_users.json`:
 

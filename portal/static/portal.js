@@ -141,7 +141,7 @@ async function showPortal() {
 
 function currentView() {
   const value = location.hash.slice(1);
-  return Object.hasOwn(views, value) && (currentRole === 'admin' || !['debug', 'system', 'configuration'].includes(value)) ? value : 'overview';
+  return Object.hasOwn(views, value) && (currentRole === 'admin' || !['debug', 'configuration'].includes(value)) ? value : 'overview';
 }
 
 function navigate() {
