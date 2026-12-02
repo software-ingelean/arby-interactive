@@ -34,7 +34,8 @@ class MicrophoneInput:
                                      is_paused=self.is_paused,
                                      on_voice_start=self.voice_started,
                                      on_conversation_start=self.conversation_started,
-                                     on_conversation_end=self.conversation_ended)
+                                     on_conversation_end=self.conversation_ended,
+                                     on_conversation_cancel=self.conversation_cancelled)
         self.pipeline.google_worker.debug = getattr(runtime, "debug", None)
         self.thread = threading.Thread(target=self.run, name="arby-microphone", daemon=True)
 
@@ -61,15 +62,12 @@ class MicrophoneInput:
             self._last_greeting = self._greetings.pop()
             return invitation
 
-    def conversation_ended(self):
+    def conversation_ended(self, *, reset=False):
         self.notify_sensor(False)
         if self.closing:
             return
-        # The runtime processes the visit end or reset after any current reply.
-        if self.track_visits:
-            self.runtime.visit_event('end')
-        elif self.proximity_sensor:
-            self.runtime.reset_session()
+        # Queue the notification and session cleanup behind any current reply.
+        self.runtime.end_voice_conversation(reset=reset or self.proximity_sensor)
 
     def trace(self, message, **details):
         debug = getattr(self.runtime, 'debug', None)
@@ -77,6 +75,9 @@ class MicrophoneInput:
             logging.getLogger(__name__).info("%s %s", message, details or "")
         if debug:
             debug.event('microfono', message, **details)
+
+    def conversation_cancelled(self):
+        self.conversation_ended(reset=True)
 
     def voice_started(self):
         self.trace('Inicio de voz detectado')

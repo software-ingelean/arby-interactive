@@ -122,7 +122,7 @@ class VoiceTests(unittest.TestCase):
             self.assertFalse(mic.pipeline.visitor_active)
             self.assertTrue(mic.pipeline.capture_paused())
             runtime.interrupt_conversation.assert_not_called()
-            runtime.reset_session.assert_called_once()
+            runtime.end_voice_conversation.assert_called_once_with(reset=True)
             self.assertTrue(response.running())
             response.set_result(None)
             yield 72.0, b'1'
@@ -169,6 +169,33 @@ class VoiceTests(unittest.TestCase):
                          (True, "Cuánto es 12 + 3?"))
         self.assertEqual(self.recognize(["ruido", "Arby, cuánto es 12 + 3?",
                                          "otra pregunta"]), ["cuánto es 12 + 3?", "otra pregunta"])
+
+    def test_voice_command_cancels_in_both_activation_modes(self):
+        for proximity in (False, True):
+            with self.subTest(proximity=proximity):
+                config = parse_config({'proximity_sensor': proximity}, {}).microphone
+                runtime = Mock(visit_recorder=None, capture_blocked=False)
+                mic = MicrophoneInput(runtime, config, threading.Event(), threading.Event())
+                worker = mic.pipeline.google_worker
+                recognize = worker.recognizer.recognize_google = Mock(
+                    return_value='¡Arby, cancela la conversación!')
+                worker._recognize(bytes(1024))
+                self.assertFalse(worker.conversation_active.is_set())
+                if proximity:
+                    recognize.assert_not_called()
+                    worker.activate_proximity()
+                else:
+                    recognize.return_value = 'Arby'
+                    worker._recognize(bytes(1024))
+                self.assertTrue(worker.conversation_active.is_set())
+                runtime.end_voice_conversation.assert_not_called()
+                recognize.return_value = ('Cancelar conversación' if proximity
+                                          else '¡Arby, cancela la conversación!')
+                worker._recognize(bytes(1024))
+                self.assertFalse(worker.conversation_active.is_set())
+                self.assertIsNone(worker.deadline)
+                runtime.end_voice_conversation.assert_called_once_with(reset=True)
+                runtime.submit_text.assert_not_called()
 
     def test_activation_matches_whole_name(self):
         self.assertEqual(wake_match("ARBY"), (True, ""))

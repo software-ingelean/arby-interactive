@@ -207,7 +207,7 @@ def main():
                     support.debug.event("inicio", "Voz inicializada", driver=args.audio_driver or "default")
                 clients.callback(tts.close)
                 ambient_audio = None
-                if event_mode and not args.mute:
+                if not args.mute and (event_mode or args.input_mode == "voice"):
                     ambient_audio = AmbientAudio(
                         ffplay=args.ffplay, audio_driver=args.audio_driver,
                         audio_device=args.audio_device, playback_volume=args.playback_volume,

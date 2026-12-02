@@ -155,6 +155,16 @@ equivalentes para la importación inicial son `ARBY_PROXIMITY_ENTER_SECONDS` y
 `ARBY_PROXIMITY_EXIT_SECONDS`. Con activación por voz, decir «Arby» abre la
 conversación y se aplica la ventana de escucha de 60 segundos.
 
+En cualquiera de los dos modos de voz, di **«Cancela la conversación»**
+mientras Arby escucha para cerrar la sesión en ese momento. Con el sensor
+activo, Arby espera una ausencia y un nuevo acercamiento antes de saludar
+otra vez. Si el ESP32 se apaga sin enviar un `0`, Arby conserva el último
+estado UDP recibido.
+
+Arby reproduce un sonido local cuando termina una charla de voz por ausencia,
+por inactividad o por el comando de cancelación. Si hay una respuesta en curso,
+el sonido se reproduce al terminar esa respuesta.
+
 Arby responde por UDP a la **IP del sensor que envió el último estado**,
 siempre al puerto **5006**, con texto ASCII:
 
