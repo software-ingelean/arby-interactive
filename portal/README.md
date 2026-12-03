@@ -142,7 +142,12 @@ Guarda los cambios y reinicia Arby. Las configuraciones anteriores
 El sensor envía por UDP a `IP-DE-ARBY:5005` un `1` al detectar una persona y un
 `0` al alejarse. Se aceptan texto y bytes binarios `0x01` / `0x00`.
 Arby toma el último valor válido como el estado del sensor hasta que recibe un
-cambio. El ESP puede enviar cada cambio o publicar el estado periódicamente.
+cambio. El ESP puede enviar cada cambio o publicar el estado periódicamente. Cada paquete recibido se registra
+como `Paquete UDP recibido del sensor`, incluyendo IP y puerto de origen,
+contenido literal (`payload`), hexadecimal (`payload_hex`), último estado recibido
+(`reported`), estado confirmado (`confirmed`) y segundos acumulados en el estado
+anterior (`state_seconds`). Estos estados se muestran antes de procesar el paquete;
+los mensajes de presencia y ausencia confirmadas indican cuándo se aplica el cambio.
 
 - Con **1 segundo** continuo en `1`, Arby saluda e invita a hablar. Usa 36 frases
   en orden aleatorio y recorre todas antes de repetir. Después del saludo y de

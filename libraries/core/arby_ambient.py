@@ -19,6 +19,8 @@ from libraries.audio.arby_recordings import EVENT_PHRASES
 DEFAULT_DATABASE = Path(__file__).resolve().parents[2] / "config" / "arby_settings.sqlite3"
 CLIP_DIRECTORY = DEFAULT_DATABASE.parents[1] / "assets" / "ambient"
 MODES = ("oficina", "evento")
+# Solo el cierre: 0.0 = silencio, 0.2 = 20 %, 0.5 = 50 %, 1.0 = 100 %.
+CONVERSATION_END_VOLUME = 0.7
 
 
 @dataclass(frozen=True)
@@ -137,7 +139,7 @@ class AmbientAudio:
 
     def play(self, kind, cancel):
         filenames = {"whistle": "silbido.wav", "hum": "tarareo.wav",
-                     "conversation_end": "fin_conversacion.mp3"}
+                     "conversation_end": "cierre_gota.wav"}
         clip = CLIP_DIRECTORY / filenames[kind]
         if not clip.is_file():
             raise FileNotFoundError(clip)
@@ -155,8 +157,11 @@ class AmbientAudio:
             env["AUDIODEV"] = self.audio_device
             if self.audio_driver == "pulseaudio":
                 env["PULSE_SINK"] = self.audio_device
+        volume = self.playback_volume
+        if kind == "conversation_end":
+            volume = round(volume * max(0.0, min(1.0, CONVERSATION_END_VOLUME)))
         command = [self.ffplay, "-hide_banner", "-loglevel", "error", "-nodisp", "-autoexit",
-                   "-volume", str(self.playback_volume), "-af", "aformat=sample_rates=48000:channel_layouts=stereo", str(clip)]
+                   "-volume", str(volume), "-af", "aformat=sample_rates=48000:channel_layouts=stereo", str(clip)]
         deadline = time.monotonic() + 10
         with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL,
                               stderr=subprocess.PIPE, **options) as player:

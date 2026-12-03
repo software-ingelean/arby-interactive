@@ -56,3 +56,9 @@ La carta aportada se conserva en `libraries/bot/menu_toco_madera.md` y se envía
 Las frases ocasionales alternan estos recomendados con bienvenidas y agradecimientos. Usan los intervalos de frases configurados (300–420 segundos por defecto), esperan a que Arby esté libre y se aplazan al conversar. Reinicia Arby para cargar los cambios. Si utilizas grabaciones locales, regenera el catálogo con la configuración de voz habitual.
 
 La ficha `libraries/bot/toco_madera.md` resume la propuesta de coworking del sitio oficial e incluye fuente y fecha de consulta. Se incorpora completa solo en evento, junto al menú. Las frases ocasionales también invitan a conocer las áreas comunes y preguntar por la sala de juntas; las condiciones vigentes y las reservas se confirman con el personal.
+
+## Sonidos de cierre
+
+El cierre usa `assets/ambient/cierre_suave.wav`: dos notas descendentes de 0,85 segundos con entrada y salida gradual. Los tres WAV están normalizados a un pico de -1 dBFS, sin saturación. Se conserva `fin_conversacion.mp3` como original. También hay alternativas `cierre_campanita.wav` (0,80 s) y `cierre_gota.wav` (0,44 s). El nivel final depende del volumen general, del altavoz y del multiplicador `CONVERSATION_END_VOLUME` en `libraries/core/arby_ambient.py`. Su valor inicial es `0.2` (20 % del volumen general); usa `0.5` para 50 %, `1.0` para 100 % o `0.0` para silencio. Solo afecta al cierre. Reinicia Arby después de editarlo.
+
+Para escucharlas en el equipo, ejecuta `ffplay -nodisp -autoexit -volume 40 assets/ambient/cierre_suave.wav`, cambiando el nombre por la alternativa deseada. Para adoptar otra opción, cambia el archivo asociado a `conversation_end` en `AmbientAudio.play`, dentro de `libraries/core/arby_ambient.py`, y reinicia Arby. Se pueden regenerar con `.venv/bin/python herramientas/generar_sonidos_cierre.py`.

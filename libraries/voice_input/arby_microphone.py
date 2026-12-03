@@ -141,6 +141,13 @@ class MicrophoneInput:
                 now = time.monotonic()
                 if payload is not None:
                     value = payload.strip()
+                    self.trace(
+                        "Paquete UDP recibido del sensor",
+                        sender=sender[0], source_port=sender[1], port=5005,
+                        payload=repr(payload), payload_hex=payload.hex(),
+                        reported=reported, confirmed=confirmed,
+                        state_seconds=round(now - changed_at, 3),
+                    )
                     if value in (b"0", b"1", b"\x00", b"\x01"):
                         self.sensor_peer = sender[0]
                         nearby = value in (b"1", b"\x01")
