@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import time
 from typing import Callable
 
-from libraries.audio.arby_recordings import recording_path
+from libraries.audio.arby_recordings import recording_path, speech_text
 
 LOGGER = logging.getLogger(__name__)
 
@@ -302,7 +302,7 @@ class ArbyTTS:
 
     async def _collect_audio_once(self, text):
         """Collect a complete phrase, with a hard RAM limit."""
-        stream = self._stream_factory(text)
+        stream = self._stream_factory(speech_text(text))
         data = bytearray()
         try:
             async for chunk in stream:

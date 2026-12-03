@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -71,9 +72,9 @@ IDENTITY_CLARIFY = "Gracias por aclararlo. ¿Cómo prefieres que te llame?"
 IDENTITY_CHOOSE = "¿Cuál de los nombres que te mencioné es el tuyo?"
 
 EVENT_GREETINGS = (
-    "¡Bienvenido a Toco Madera! Soy Arby y estoy aquí gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal. ¿Te ayudo a elegir algo de la carta?",
-    "¡Hola! Qué gusto recibirte en Toco Madera. Soy Arby, creado por INGE-LEAN y Arbilito Frutal, y Toco Madera hace posible que hoy charlemos aquí. ¿Qué se te antoja del menú?",
-    "¡Qué alegría tenerte en Toco Madera! Gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal, podemos compartir esta experiencia. ¿Miramos la carta juntos?",
+    "¡Bienvenido a Toco Madera! Soy Arby. Esta experiencia es posible gracias a Toco Madera y a mis creadores, INGE-LEAN y Arbilito Frutal. ¿Te ayudo a elegir algo de la carta?",
+    "¡Hola! Soy Arby. Te doy la bienvenida a Toco Madera. Gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal, podemos charlar aquí. ¿Qué se te antoja del menú?",
+    "¡Hola! Soy Arby. Qué alegría recibirte en Toco Madera. Estoy aquí gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal. ¿Miramos la carta juntos?",
 )
 
 EVENT_PHRASES = (
@@ -91,9 +92,15 @@ EVENT_PHRASES = (
 )
 
 
+def speech_text(text):
+    """Alias de pronunciación solo para audio; conserva los nombres en pantalla."""
+    text = re.sub(r"\bINGE(?:[-–—\s]+)?LEAN\b", "injelín", text, flags=re.IGNORECASE)
+    return re.sub(r"\bArby\b", "Árbi", text, flags=re.IGNORECASE)
+
+
 def recording_path(config, text):
     profile = (config.voice, config.rate, config.pitch, config.volume)
-    key = json.dumps((*profile, text), ensure_ascii=False).encode("utf-8")
+    key = json.dumps((*profile, speech_text(text)), ensure_ascii=False).encode("utf-8")
     return RECORDINGS_DIR / f"{sha256(key).hexdigest()}.mp3"
 
 
@@ -126,7 +133,7 @@ async def record_phrases(config):
             temporary = Path(handle.name)
         try:
             print(f"[{index}/{len(phrases)}] {text}", flush=True)
-            tts = edge_tts.Communicate(text, config.voice, rate=config.rate,
+            tts = edge_tts.Communicate(speech_text(text), config.voice, rate=config.rate,
                                        pitch=config.pitch, volume=config.volume)
             await asyncio.wait_for(tts.save(str(temporary)), config.timeout_seconds)
             if not 0 < temporary.stat().st_size <= config.max_prefetch_bytes:
