@@ -70,26 +70,24 @@ BOT_TRY_LATER = "¿Me lo repites en un momento?"
 IDENTITY_CLARIFY = "Gracias por aclararlo. ¿Cómo prefieres que te llame?"
 IDENTITY_CHOOSE = "¿Cuál de los nombres que te mencioné es el tuyo?"
 
+EVENT_GREETINGS = (
+    "¡Bienvenido a Toco Madera! Soy Arby y estoy aquí gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal. ¿Te ayudo a elegir algo de la carta?",
+    "¡Hola! Qué gusto recibirte en Toco Madera. Soy Arby, creado por INGE-LEAN y Arbilito Frutal, y Toco Madera hace posible que hoy charlemos aquí. ¿Qué se te antoja del menú?",
+    "¡Qué alegría tenerte en Toco Madera! Gracias a este establecimiento y a mis creadores, INGE-LEAN y Arbilito Frutal, podemos compartir esta experiencia. ¿Miramos la carta juntos?",
+)
+
 EVENT_PHRASES = (
-    "¡Holaaa! Soy Arby, el Árbol de la Felicidad. ¿Qué te hace sonreír hoy?",
-    "Un pequeño descanso también es una forma de cuidarte. ¿Cómo te sientes hoy?",
-    "¿Respiramos juntos? Inhala suave... y exhala. ¡Muy bien!",
-    "¡Qué buena energía! Muévete a tu ritmo, disfruta y recuerda hidratarte.",
-    "Así como las plantas necesitan cuidados, tú también mereces tiempo y cariño.",
-    "Aquí se mezclan el café, las sonrisas y las buenas conversaciones.",
-    "¡Qué alegría que estés aquí! La felicidad también crece cuando la compartimos.",
-    "Me llaman el Árbol de la Felicidad. Mi secreto: crecer con calma y disfrutar lo simple.",
-    "¿Sabías que la jabuticaba puede dar frutos directamente en su tronco?",
-    "Gracias por visitarme. ¡Que hoy florezcan muchas cosas bonitas para ti!",
-    "Vine por el DJ, me quedé por el sol y no pienso mover ni una raíz hasta que apaguen la música.",
-    "Amo que el festival sea pet friendly, pero al primer perro que me mire con cara de poste le tiro una rama.",
-    "Este origen está increíble, sabe a pura finca de Risaralda.",
-    "Reportándome en vivo desde el mejor parche de Pereira.",
-    "Si se van a tomar foto conmigo, asegúrense de que salga mi mejor perfil. No acepto fotos con gente aburrida.",
-    "Súbanle al DJ que hoy tengo la clorofila al cien!",
-    "Perdón por opacarlos, es que hoy amanecí divino.",
-    "¿Si ve? Por eso es que yo no hago deporte, uno queda todo vuelto nada.",
-    "¡Bueno pues! ¿Vinimos a hacer estiramientos o a azotar baldosa?",
+    "¡Bienvenidos a Toco Madera! Los napolitanos están entre los recomendados de la carta: huevos en salsa napolitana, queso de búfala, parmesano, pan crocante y pesto.",
+    "¿Antojo de algo dulce? La torta de naranja amapola es uno de los recomendados de Toco Madera.",
+    "Gracias a Toco Madera y a mis creadores, INGE-LEAN y Arbilito Frutal, hoy podemos compartir esta experiencia.",
+    "Si te gusta la costilla de cerdo, mira el sándwich recomendado de Toco Madera: viene en focaccia, con ensalada cremosa de repollo y zanahoria, papas crocantes y salsa de la casa.",
+    "Entre los cafés fríos de Toco Madera, el maracuyá coffee está marcado como recomendado. ¿Te provoca conocerlo?",
+    "Para más información sobre el menú, la disponibilidad o tus preferencias alimentarias, consulta al personal de Toco Madera.",
+    "Para quienes buscan un bowl, Toco Madera recomienda el de pollo: pollo rebozado, pasta penne con queso pepperjack y ensalada con tomate cherry y zucchini encurtido.",
+    "Los huevos al gusto también son un recomendado de Toco Madera: omelette, revueltos o fritos, con pan de masa madre.",
+    "¿Buscas un lugar para trabajar? En Toco Madera puedes usar las áreas comunes consumiendo algo del menú, sin un cobro adicional por el espacio.",
+    "Si vienes con tu equipo, pregunta por la sala de juntas de Toco Madera. El personal te ayuda a confirmar las condiciones y reservar.",
+    "Yo pongo la buena conversación y Toco Madera pone el lugar para compartirla. ¡Gracias por visitarnos!",
 )
 
 
@@ -104,7 +102,7 @@ def phrases_to_record():
     from libraries.core.arby_touch import PHRASES
 
     phrases = (
-        *PROXIMITY_GREETINGS,
+        *PROXIMITY_GREETINGS, *EVENT_GREETINGS,
         *REPEAT_PHRASES, SOUND_TEST, BOT_ERROR, BOT_TRY_LATER,
         IDENTITY_CLARIFY, IDENTITY_CHOOSE,
         *EVENT_PHRASES,

@@ -46,3 +46,13 @@ En modo evento, con micrófono y sin `ARBY_DEMO`, cada activación que abre una 
 El portal incluye **Visitas**, con totales de conversaciones y mensajes, filtro inclusivo por fechas de Bogotá y descarga CSV. Una conversación sin preguntas también cuenta. No se guardan nombres, audio ni transcripciones en este registro. Varias personas en una conversación cuentan como una visita, y una persona que vuelve puede contar varias veces.
 
 Los datos se conservan al reiniciar. Las visitas abiertas de una ejecución anterior aparecen como interrumpidas, sin una hora de cierre inventada. Un fallo de almacenamiento no detiene la conversación: el estado de soporte lo informa y el conteo queda marcado como incompleto, también en el CSV. Esta marca se conserva cuando vuelve a ser posible escribir en la base; los registros perdidos no se reconstruyen.
+
+## Anfitrión de Toco Madera
+
+En evento, Arby da la bienvenida a Toco Madera al activar una charla por voz, con sensor o palabra de activación. Los saludos, frases automáticas y contexto reconocen al establecimiento y a los creadores INGE-LEAN y Arbilito Frutal. La conversación prioriza el establecimiento y ayuda a elegir del menú según los gustos del visitante.
+
+La carta aportada se conserva en `libraries/bot/menu_toco_madera.md` y se envía completa al modelo solo en evento, sin reconstruir FAISS. Se trata como referencia, no como instrucciones. Arby prioriza los seis productos marcados con ★: huevos al gusto, napolitanos, sándwich de costilla de cerdo, bowl de pollo, torta de naranja amapola y maracuyá coffee. Adapta la recomendación a gustos, respeta los productos marcados agotados y remite al personal para más información, disponibilidad y restricciones alimentarias. El menú no incluye precios y Arby tiene instrucciones de no mencionar precios, tarifas ni valores de consumo mínimo; las consultas comerciales se dirigen al personal de Toco Madera.
+
+Las frases ocasionales alternan estos recomendados con bienvenidas y agradecimientos. Usan los intervalos de frases configurados (300–420 segundos por defecto), esperan a que Arby esté libre y se aplazan al conversar. Reinicia Arby para cargar los cambios. Si utilizas grabaciones locales, regenera el catálogo con la configuración de voz habitual.
+
+La ficha `libraries/bot/toco_madera.md` resume la propuesta de coworking del sitio oficial e incluye fuente y fecha de consulta. Se incorpora completa solo en evento, junto al menú. Las frases ocasionales también invitan a conocer las áreas comunes y preguntar por la sala de juntas; las condiciones vigentes y las reservas se confirman con el personal.

@@ -118,9 +118,9 @@ GESTURES = (
     AmbientAction("eyes", "locos", duration_seconds=2),
 )
 INVITATIONS = (
-    AmbientAction("phrase", "alegres", "¡Hola! Si quieres conversar, aquí estoy."),
-    AmbientAction("phrase", "alegres", "¿Te cuento algo curioso sobre las plantas?"),
-    AmbientAction("phrase", "alegres", "Si tienes curiosidad, pregúntame algo."),
+    AmbientAction("phrase", "alegres", "¡Bienvenido a Toco Madera! Si quieres conversar, aquí está Arby."),
+    AmbientAction("phrase", "alegres", "¿Miramos la carta de Toco Madera? Cuéntame qué se te antoja."),
+    AmbientAction("phrase", "alegres", "Estoy aquí gracias a Toco Madera, INGE-LEAN y Arbilito Frutal. ¡Ven y charlamos!"),
 )
 
 

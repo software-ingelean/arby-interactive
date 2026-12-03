@@ -227,7 +227,7 @@ def main():
             microphone = None
             if args.input_mode == "voice" and args.microphone_enabled:
                 from libraries.voice_input.arby_microphone import MicrophoneInput
-                microphone = MicrophoneInput(runtime, args.microphone, stop, input_done)
+                microphone = MicrophoneInput(runtime, args.microphone, stop, input_done, event_mode=event_mode)
                 stack.callback(microphone.close)
                 microphone.start()
             elif args.input_mode == "text":
