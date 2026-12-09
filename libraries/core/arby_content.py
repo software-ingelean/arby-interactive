@@ -57,7 +57,7 @@ def validate_profile(value):
     return deepcopy(value)
 
 
-def update_content(profile=None, *, activate=False, profile_id=None, database=DEFAULT_DATABASE):
+def update_content(profile=None, *, activate=False, delete=False, profile_id=None, database=DEFAULT_DATABASE):
     from libraries.core.arby_support import initialize
     initialize(database)
     with closing(sqlite3.connect(database, timeout=2)) as db, db:
@@ -66,7 +66,13 @@ def update_content(profile=None, *, activate=False, profile_id=None, database=DE
         db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT value FROM support_content WHERE id=1').fetchone()
         content = json.loads(row[0]) if row else default_content()
-        if activate:
+        if delete:
+            if not isinstance(profile_id, str) or not any(p['id'] == profile_id for p in content['profiles']):
+                raise ValueError('No se encontró el evento.')
+            if content['active'] and content['active']['id'] == profile_id:
+                raise ValueError('Desactiva el evento antes de eliminarlo.')
+            content['profiles'] = [p for p in content['profiles'] if p['id'] != profile_id]
+        elif activate:
             selected = next((p for p in content['profiles'] if p['id'] == profile_id), None)
             if profile_id is not None and selected is None:
                 raise ValueError('No se encontró el evento.')

@@ -368,3 +368,50 @@ input[type="range"] { cursor: pointer; }
   .base-content-field textarea { min-height: 320px; }
   .content-actionbar .actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+/* Connection settings: touch-friendly lists */
+.connections-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.connection-panel { padding: 24px; }
+.connection-panel .section-title { align-items: center !important; margin-bottom: 8px; }
+.connection-heading { display: flex; align-items: center; gap: 12px; }
+.connection-heading h2 { margin: 0; }
+.connection-heading > .icon { width: 23px; height: 23px; color: var(--green); }
+.connection-status { margin: 4px 0 20px; font-size: 14px; color: var(--muted); }
+.connection-list { display: block; }
+.connection-list[aria-busy="true"] { opacity: .55; pointer-events: none; }
+.connection-group-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .35px; margin: 22px 0 8px; }
+.connection-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); text-align: left; box-shadow: none; min-height: 78px; }
+.connection-row:hover { background: #f1f7f4; color: var(--ink); }
+.connection-row:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; border-radius: 10px; }
+.connection-symbol { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; background: #f0f4f2; border-radius: 12px; color: var(--muted); }
+.connection-symbol .icon { width: 22px; height: 22px; }
+.is-connected .connection-symbol { background: #e1f3e9; color: var(--green); }
+.connection-copy { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
+.connection-copy strong { font-size: 15px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.connection-copy > span { font-size: 12px; color: var(--muted); font-weight: 400; }
+.is-connected .connection-copy > span { color: var(--green); }
+.connection-action { font-size: 12px; color: var(--green); font-weight: 550; flex-shrink: 0; }
+.connection-device-details { padding: 5px 10px 8px 64px; }
+.connection-device-details summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+.connection-device-details p { margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.connection-empty { padding: 22px 8px; font-size: 14px; line-height: 1.6; }
+.connection-help { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.connection-help summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.connection-help[open] summary { margin-bottom: 14px; }
+.connection-help h3 { font-size: 14px; }
+.connection-help ul { padding-left: 20px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+#wifi-dialog { width: min(440px, calc(100vw - 28px)); }
+#wifi-dialog .wifi-form { display: flex; flex-direction: column; gap: 0; margin: 0; }
+#wifi-dialog .wifi-form > * { width: 100%; }
+#wifi-dialog .eyebrow { margin-bottom: 10px; }
+#wifi-dialog .actions { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; }
+#wifi-dialog .check { font-size: 13px; }
+#view-content .content-section-heading p { margin-bottom: 0; font-size: 14px; }
+#view-content .content-actionbar .hint { font-size: 12px; }
+@media (max-width: 1100px) { .connections-layout { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .connection-panel { padding: 18px; }
+  .connection-row { padding: 15px 2px; gap: 10px; }
+  .connection-panel .section-title { gap: 12px; }
+  .connection-panel .section-title button { padding: 9px 12px; min-height: 42px; font-size: 13px; }
+}

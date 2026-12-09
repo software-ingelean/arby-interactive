@@ -775,3 +775,27 @@ mantiene lo restante para reintentar; el guardado de varios apartados no es una
 transacción única. Si falla únicamente el reinicio, los cambios ya guardados se
 pueden aplicar con el mismo botón. Pruebas del flujo del navegador:
 `node portal/tests/global_save.test.cjs`.
+
+### Listas de conexión
+
+**Conexión** presenta Wi-Fi y Bluetooth como listas de ajustes: los equipos
+conectados y guardados aparecen primero. Toca una red para abrir su ventana de
+conexión. Solo se pide contraseña para una red protegida nueva; las guardadas
+reutilizan sus credenciales. El diálogo borra la contraseña al cerrarse.
+
+Bluetooth distingue **Mis dispositivos** y **Otros dispositivos**. Toca la fila
+para conectar o desconectar; las direcciones y la ayuda quedan en desplegables.
+Entrar en la pantalla consulta el estado sin iniciar una búsqueda prolongada;
+**Buscar** inicia el escaneo. Los datos de interfaces e IP están en **Detalles de
+conexión**. Los errores siguen visibles en el estado correspondiente.
+
+Pruebas del flujo de selección y conexión: `node portal/tests/connections.test.cjs`.
+
+### Eliminar perfiles de evento
+
+Selecciona un perfil en **Contexto y frases → Perfiles de evento** y pulsa
+**Eliminar evento**. El portal pide confirmación y elimina su contexto y frases.
+Si está activo, guarda los otros cambios pendientes, vuelve a la base compartida,
+elimina el perfil y solicita un solo reinicio. Los perfiles inactivos se eliminan
+sin reiniciar. Se puede dejar la lista vacía; el perfil inicial no reaparece al
+recargar. La base compartida y los demás eventos se conservan.

@@ -56,10 +56,20 @@ class SupportTests(unittest.TestCase):
         return {'ambient': asdict(AmbientSettings('evento')), 'controls': {'mute': True, 'mic_gain_db': 10, 'rate': '+8%'}}
 
     def test_event_content_requires_login_and_csrf(self):
+        self.assertEqual(self.request('/api/content', {'id': 'toco-madera'}, 'DELETE').status_code, 401)
         self.assertEqual(self.client.get('/api/content').status_code, 401)
         self.assertEqual(self.request('/api/content/activate', {'id': None}).status_code, 401)
         self.login()
         self.assertEqual(self.client.open('/api/content', method='PUT', json={}).status_code, 403)
+        self.assertEqual(self.client.open('/api/content', method='DELETE', json={'id': 'toco-madera'}).status_code, 403)
+
+    def test_delete_event_and_reload_empty_list(self):
+        self.login()
+        response = self.request('/api/content', {'id': 'toco-madera'}, 'DELETE')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['profiles'], [])
+        self.assertEqual(self.client.get('/api/content').json()['profiles'], [])
+        self.assertEqual(self.request('/api/content', {'id': 'missing'}, 'DELETE').status_code, 400)
 
     def test_full_base_context_can_be_edited_and_published(self):
         self.assertEqual(self.client.get('/api/content/base').status_code, 401)

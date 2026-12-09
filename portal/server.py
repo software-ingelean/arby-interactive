@@ -320,11 +320,13 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     def audio_devices(request):
         return jsonify(inventory(load_selection(database)))
 
-    @route('/api/content', ['GET', 'PUT'])
+    @route('/api/content', ['GET', 'PUT', 'DELETE'])
     def event_content(request):
         from libraries.core.arby_content import load_content, update_content
         if request.method == 'GET':
             return jsonify(load_content(database))
+        if request.method == 'DELETE':
+            return jsonify(update_content(delete=True, profile_id=body(request).get('id'), database=database))
         return jsonify(update_content(body(request), database=database))
 
     @route('/api/content/activate', ['POST'])

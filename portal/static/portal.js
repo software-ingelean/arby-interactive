@@ -168,7 +168,7 @@ function navigate() {
     if (view === 'visits') loadVisits().catch(error => { $('visits-summary').textContent = error.message; });
     if (view === 'content' && !contentLoaded) loadContent().catch(error => { $('content-status').textContent = error.message; });
     if (currentRole === 'admin' && view === 'audio' && (!audioInventory || Date.now() - audioChecked > 3000)) loadAudio().catch(error => notice(error.message, true));
-    if (view === 'network') loadBluetooth(true).catch(error => notice(error.message, true));
+    if (view === 'network') loadBluetooth(false).catch(error => notice(error.message, true));
     if (view === 'network' && !networkLoaded) $('refresh-network').click();
   }
 }
@@ -199,7 +199,7 @@ function pendingSections() {
 function pendingLabel() {
   const sections = pendingSections();
   $('pending').textContent = globalSaving ? 'Guardando los cambios de todas las pantallas…' : sections.length ?
-    `Pendiente: ${sections.join(' · ')}. Aplicar incluye todo y reinicia Arby una sola vez.` :
+    `Pendiente: ${sections.join(' · ')}.` :
     latest?.runtime.pending_changes ? 'Todo guardado. Falta aplicar los cambios.' : 'Sin cambios pendientes.';
   $('save-title').textContent = 'Guardado general';
   $('savebar').hidden = !globalSaving && !sections.length && !latest?.runtime.pending_changes &&
@@ -428,7 +428,7 @@ async function loadAudio() {
     audioInventory = await api('/api/audio/devices');
     audioDevices = audioInventory.devices;
     audioChecked = Date.now();
-    $('audio-discovery').textContent = audioInventory.message;
+    $('audio-discovery').textContent = audioDevices.length ? `${audioDevices.length} dispositivos disponibles` : audioInventory.message;
     renderAudio();
     await readOutputVolume();
   } finally { audioLoading = false; $('refresh-audio').disabled = false; }
@@ -522,7 +522,7 @@ function showOutputVolume(result) {
   $('playback-volume-value').textContent = `${result.volume} %`;
   const channels = result.channels.some(level => level !== result.channels[0])
     ? ` Canales: ${result.channels.join(' / ')} %.` : '';
-  $('volume-hint').textContent = `${result.name}: ${result.volume} %${result.muted ? ' · Silenciado' : ''}. ${result.scale}.${channels} Guarda para conservarlo al reiniciar.`;
+  $('volume-hint').textContent = `${result.muted ? 'Silenciado' : 'Volumen actualizado'}.${channels}`;
 }
 async function readOutputVolume() {
   if (volumeApplying || volumeTimer) return;
@@ -673,6 +673,11 @@ async function runGlobalSave({apply = true, ...options} = {}) {
         eventApplyPending = undefined;
         renderContentList();
       }
+      if (options.deleteEventId) {
+        contentData = await api('/api/content', 'DELETE', {id: options.deleteEventId});
+        renderContent(contentData.profiles.find(profile => profile.id === contentData.active?.id) || contentData.profiles[0]);
+        renderContentList();
+      }
       try {
         const result = await api('/api/restart', 'POST', {target: 'arby'});
         powerMessage = result.message;
@@ -735,7 +740,67 @@ $('cancel-test').addEventListener('click', () => guarded($('cancel-test'), async
   await api('/api/tests/cancel', 'POST', {});
   await refresh();
 }));
-let wifiNetworks = [];
+function connectionButton(name, subtitle, symbol, action, connected = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `connection-row${connected ? ' is-connected' : ''}`;
+  const picture = document.createElement('span');
+  picture.className = 'connection-symbol';
+  picture.append(icon(symbol));
+  const copy = document.createElement('span');
+  copy.className = 'connection-copy';
+  const title = document.createElement('strong');
+  title.textContent = name;
+  const status = document.createElement('span');
+  status.textContent = subtitle;
+  copy.append(title, status);
+  const trailing = document.createElement('span');
+  trailing.className = 'connection-action';
+  trailing.textContent = action;
+  button.append(picture, copy, trailing);
+  return button;
+}
+function connectionGroup(container, title) {
+  const heading = document.createElement('h3');
+  heading.className = 'connection-group-title';
+  heading.textContent = title;
+  container.append(heading);
+}
+let wifiNetworks = [], wifiBusy = false;
+function renderWifiNetworks() {
+  const list = $('wifi-networks');
+  list.replaceChildren();
+  for (const [title, networks] of [
+    ['Conectada', wifiNetworks.filter(network => network.connected)],
+    ['Mis redes', wifiNetworks.filter(network => network.known && !network.connected)],
+    ['Redes disponibles', wifiNetworks.filter(network => !network.known && !network.connected)],
+  ]) {
+    if (!networks.length) continue;
+    connectionGroup(list, title);
+    for (const network of networks) {
+      const strength = Number(network.signal) >= 70 ? 'Señal alta' : Number(network.signal) >= 40 ? 'Señal media' : 'Señal baja';
+      const secured = network.security && network.security !== '--';
+      const subtitle = network.connected ? 'Conectada' : `${strength} · ${secured ? 'Con contraseña' : 'Red abierta'}`;
+      const row = connectionButton(network.ssid, subtitle, 'wifi', network.connected ? '✓' : '›', network.connected);
+      row.setAttribute('aria-label', `${network.ssid}, ${subtitle}`);
+      row.addEventListener('click', () => {
+        if (wifiBusy) return;
+        $('ssid').value = network.ssid;
+        $('ssid').dispatchEvent(new Event('change'));
+        $('wifi-dialog-title').textContent = network.ssid;
+        $('wifi-dialog').showModal();
+        if (!$('wifi-credentials').hidden) $('wifi-password').focus();
+      });
+      list.append(row);
+    }
+  }
+  if (!wifiNetworks.length) {
+    const empty = document.createElement('p');
+    empty.className = 'connection-empty';
+    empty.textContent = 'No hay redes disponibles. Pulsa Buscar redes para intentar de nuevo.';
+    list.append(empty);
+  }
+}
 function updateWifiSelection() {
   const network = wifiNetworks.find(item => item.ssid === $('ssid').value);
   const secured = Boolean(network?.security && network.security !== '--');
@@ -743,10 +808,16 @@ function updateWifiSelection() {
   $('wifi-credentials').hidden = !needsPassword;
   $('wifi-password').disabled = !needsPassword;
   $('wifi-password').required = needsPassword;
-  $('connect-wifi').disabled = !network;
-  $('connect-wifi').textContent = network?.known ? 'Conectar con la red guardada' : 'Conectar a la red';
-  $('wifi-hint').textContent = network ? (network.connected ? 'Esta es la red conectada actualmente.' : network.known ? 'Arby conoce esta red. Se utilizará su configuración guardada sin pedir la contraseña.' : secured ? 'Esta red es nueva para Arby. Introduce su contraseña; quedará guardada al conectar.' : 'Esta red es abierta. Puedes conectarte sin contraseña.') : 'Elige una red de la lista. Pulsa Buscar redes para volver a explorar.';
+  $('connect-wifi').disabled = !network || network.connected;
+  $('connect-wifi').textContent = network?.connected ? 'Conectada' : 'Conectar';
+  $('wifi-hint').textContent = network?.connected ? 'Esta es tu red actual.' : network?.known ? 'Se usará la contraseña guardada.' : secured ? 'Introduce la contraseña de esta red.' : 'Red abierta, sin contraseña.';
 }
+$('wifi-cancel').addEventListener('click', () => $('wifi-dialog').close());
+$('wifi-dialog').addEventListener('close', () => {
+  $('wifi-password').value = '';
+  $('show-wifi-password').checked = false;
+  $('wifi-password').type = 'password';
+});
 $('ssid').addEventListener('change', () => {
   $('wifi-password').value = '';
   $('show-wifi-password').checked = false;
@@ -757,12 +828,15 @@ $('show-wifi-password').addEventListener('change', event => {
   $('wifi-password').type = event.target.checked ? 'text' : 'password';
 });
 $('refresh-network').addEventListener('click', () => guarded($('refresh-network'), async () => {
+  if (wifiBusy) return;
+  wifiBusy = true;
   $('network-status').textContent = 'Buscando redes Wi-Fi cercanas…';
   try {
     const result = await api('/api/network');
     const states = {full: 'Internet disponible', limited: 'Conectividad limitada', portal: 'La red puede requerir iniciar sesión', none: 'Sin conexión a internet', unknown: 'Internet sin comprobar'};
     const devices = result.devices.filter(device => device[1] !== 'loopback').map(device => `${device[0]}: ${device[3] || device[2]}`).join(' · ');
-    $('network-status').textContent = `${states[result.connectivity] || states.unknown}. ${devices}. IP: ${result.addresses.join(', ') || 'sin dirección'}`;
+    $('network-status').textContent = states[result.connectivity] || states.unknown;
+    $('network-details').textContent = `${devices}. IP: ${result.addresses.join(', ') || 'sin dirección'}`;
     const selected = $('ssid').value;
     wifiNetworks = result.networks.sort((a, b) => Number(b.connected) - Number(a.connected) || Number(b.known) - Number(a.known) || Number(b.signal) - Number(a.signal));
     const knownNetworks = result.known_networks || [];
@@ -774,18 +848,8 @@ $('refresh-network').addEventListener('click', () => guarded($('refresh-network'
       $('wifi-known-networks').append(row);
     }
     $('ssid').replaceChildren(new Option(wifiNetworks.length ? 'Selecciona una red disponible' : 'No se encontraron redes', ''));
-    const knownGroup = document.createElement('optgroup');
-    knownGroup.label = 'Redes guardadas disponibles';
-    const newGroup = document.createElement('optgroup');
-    newGroup.label = 'Otras redes disponibles';
-    for (const network of wifiNetworks) {
-      const signal = Number(network.signal);
-      const strength = signal >= 70 ? 'alta' : signal >= 40 ? 'media' : 'baja';
-      const security = network.security && network.security !== '--' ? network.security : 'Abierta, sin contraseña';
-      (network.known ? knownGroup : newGroup).append(new Option(`${network.connected ? 'Conectada · ' : ''}${network.ssid} · Señal ${strength} (${network.signal}%) · ${security}`, network.ssid));
-    }
-    if (knownGroup.children.length) $('ssid').append(knownGroup);
-    if (newGroup.children.length) $('ssid').append(newGroup);
+    for (const network of wifiNetworks) $('ssid').append(new Option(network.ssid, network.ssid));
+    renderWifiNetworks();
     $('ssid').value = wifiNetworks.some(item => item.ssid === selected) ? selected : wifiNetworks.find(item => item.connected)?.ssid || '';
     $('wifi-password').value = '';
     $('show-wifi-password').checked = false;
@@ -797,25 +861,32 @@ $('refresh-network').addEventListener('click', () => guarded($('refresh-network'
   } catch (error) {
     $('network-status').textContent = `No se pudieron buscar las redes: ${error.message}`;
     throw error;
-  }
+  } finally { wifiBusy = false; }
 }));
 $('wifi-form').addEventListener('submit', event => {
   event.preventDefault();
-  guarded(event.submitter, async () => {
-    if (!await confirmAction('Cambiar de red Wi-Fi', 'Se cambiará la conexión a internet de wlan0. Si estás accediendo por esa red, el panel puede desconectarse o cambiar de IP. La configuración de wlan1 se conserva. ¿Continuar?')) return;
+  return guarded(event.submitter, async () => {
+    if (wifiBusy) return;
+    if (!await confirmAction('Cambiar de Wi-Fi', 'El portal puede desconectarse unos instantes al cambiar de red. ¿Continuar?')) return;
     const network = wifiNetworks.find(item => item.ssid === $('ssid').value);
     if (!network) throw new Error('Selecciona una red disponible.');
     const password = $('wifi-password').disabled ? '' : $('wifi-password').value;
-    $('network-status').textContent = `Conectando a ${$('ssid').value}… Esto puede tardar unos segundos.`;
+    wifiBusy = true;
+    $('network-status').textContent = `Conectando a ${network.ssid}…`;
     $('wifi-password').value = '';
     try {
       const result = await api('/api/network/connect', 'POST', {ssid: network.ssid, password, use_saved: Boolean(network.known)});
       $('network-status').textContent = result.message;
       notice(result.message);
+      wifiNetworks.forEach(item => { item.connected = item.ssid === network.ssid; });
+      network.known = true;
+      renderWifiNetworks();
+      $('wifi-dialog').close();
+      networkLoaded = false;
     } catch (error) {
       $('network-status').textContent = `No se pudo conectar: ${error.message}`;
       throw error;
-    }
+    } finally { wifiBusy = false; }
   });
 });
 
@@ -830,35 +901,35 @@ async function loadBluetooth(scan = false) {
   if (bluetoothBusy) return;
   bluetoothBusy = true;
   $('refresh-bluetooth').disabled = $('scan-bluetooth').disabled = true;
-  $('bluetooth-devices').replaceChildren();
-  $('bluetooth-status').textContent = scan ? 'Buscando dispositivos y sus nombres… Pon tus audífonos en modo de emparejamiento. Puede tardar unos 25 segundos.' : 'Consultando Bluetooth…';
+  $('bluetooth-devices').setAttribute('aria-busy', 'true');
+  $('bluetooth-status').textContent = scan ? 'Buscando dispositivos… Puede tardar 25 segundos.' : 'Actualizando…';
   try {
     const result = await api(scan ? '/api/bluetooth/scan' : '/api/bluetooth', scan ? 'POST' : 'GET');
     const devices = result.devices.filter(device => identifiableBluetoothDevice(device) || device.connected);
     const hiddenCount = result.devices.length - devices.length;
-    $('bluetooth-status').textContent = result.powered
-      ? (devices.length ? 'Bluetooth encendido. Elige tu dispositivo por su nombre.' : 'No se encontraron dispositivos con nombre. Activa el modo de emparejamiento del equipo y pulsa Buscar dispositivos.')
-      : 'Bluetooth apagado. Pulsa Buscar dispositivos para encenderlo.';
-    if (result.powered && hiddenCount) $('bluetooth-status').textContent += ` Se omitieron ${hiddenCount} dispositivos sin identificar. Si falta el tuyo, activa su modo de emparejamiento y vuelve a buscar.`;
+    $('bluetooth-status').textContent = result.powered ? 'Encendido' : 'Apagado · Pulsa Buscar para activar';
+    $('bluetooth-hidden').hidden = !hiddenCount;
+    $('bluetooth-hidden').textContent = hiddenCount ? `${hiddenCount} dispositivos sin nombre ocultos. Si falta el tuyo, activa su modo de emparejamiento.` : '';
+    const list = $('bluetooth-devices');
+    list.replaceChildren();
+    let group;
     for (const device of devices.sort((a, b) => Number(b.connected) - Number(a.connected) || Number(b.paired) - Number(a.paired) || (a.name || '').localeCompare(b.name || ''))) {
-      const displayName = identifiableBluetoothDevice(device) ? device.name : 'Dispositivo conectado sin nombre';
-      const card = document.createElement('article');
-      card.className = 'card bluetooth-device';
-      const name = document.createElement('strong');
-      name.textContent = displayName;
-      const state = document.createElement('p');
-      state.textContent = device.connected ? 'Conectado' : device.paired ? 'Emparejado' : 'Sin emparejar';
+      const displayName = identifiableBluetoothDevice(device) ? device.name : 'Dispositivo sin nombre';
+      const title = device.connected || device.paired ? 'Mis dispositivos' : 'Otros dispositivos';
+      if (title !== group) { connectionGroup(list, title); group = title; }
+      const card = document.createElement('div');
+      card.className = 'connection-device';
+      const state = device.connected ? 'Conectado' : device.paired ? 'Guardado' : 'Disponible';
+      const action = device.connected ? 'Desconectar' : 'Conectar';
+      const button = connectionButton(displayName, state, 'bluetooth', action, device.connected);
       const details = document.createElement('details');
+      details.className = 'connection-device-details';
       const summary = document.createElement('summary');
-      summary.textContent = 'Identificador del dispositivo';
+      summary.textContent = 'Detalles';
       const address = document.createElement('p');
       address.textContent = device.address;
       details.append(summary, address);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'secondary';
-      button.textContent = device.connected ? 'Desconectar' : device.paired ? 'Conectar' : 'Emparejar y conectar';
-      button.setAttribute('aria-label', `${button.textContent} ${displayName}`);
+      button.setAttribute('aria-label', `${action} ${displayName}`);
       button.addEventListener('click', () => guarded(button, async () => {
         if (bluetoothBusy) return;
         bluetoothBusy = true;
@@ -883,14 +954,22 @@ async function loadBluetooth(scan = false) {
           }
         }
       }));
-      card.append(name, state, button, details);
+      card.append(button, details);
       $('bluetooth-devices').append(card);
+    }
+    if (!devices.length) {
+      const empty = document.createElement('p');
+      empty.className = 'connection-empty';
+      empty.textContent = 'Pon el dispositivo en modo de emparejamiento y pulsa Buscar.';
+      list.append(empty);
     }
   } catch (error) {
     $('bluetooth-status').textContent = error.message;
     throw error;
   } finally {
     bluetoothBusy = false;
+    $('bluetooth-devices').setAttribute('aria-busy', 'false');
+    $('bluetooth-devices').querySelectorAll('button').forEach(button => { button.disabled = globalSaving; });
     $('refresh-bluetooth').disabled = $('scan-bluetooth').disabled = false;
   }
 }
@@ -1150,25 +1229,32 @@ function selectBaseField(key) {
 $('base-content-upload-target').addEventListener('change', event => selectBaseField(event.target.value));
 
 function renderContent(profile) {
+  $('content-form').hidden = !profile;
+  $('content-empty').hidden = Boolean(profile);
+  if (!profile) { contentId = null; contentDirty = false; return; }
+  $('content-profile').disabled = false;
   contentId = profile.id;
   for (const key of ['name', 'instructions', 'context']) $(`content-${key}`).value = profile[key];
   for (const key of ['greetings', 'phrases']) $(`content-${key}`).value = profile[key].join('\n');
   contentDirty = false;
-  $('content-status').textContent = 'Guardar borrador no cambia el perfil activo. Activar reinicia Arby para aplicarlo.';
+  $('content-status').textContent = 'Borrador del evento.';
 }
 function renderContentList() {
   const select = $('content-profile');
   select.replaceChildren(...contentData.profiles.map(profile => new Option(profile.name, profile.id)));
   select.value = contentId;
+  select.disabled = !contentData.profiles.length;
+  $('content-delete').disabled = !contentId;
+  $('content-delete').hidden = !contentId;
   renderContentActive();
 }
 function renderContentActive() {
   const selected = contentData?.active?.name || 'Base compartida';
   const runtime = latest?.runtime;
   const applied = runtime?.effective?.event_profile?.name || 'Base compartida';
-  $('content-active').textContent = !runtime?.fresh ? `Seleccionado: ${selected}. Arby no ha confirmado qué perfil está usando.` :
-    runtime.pending_changes ? `Seleccionado: ${selected}. En uso: ${applied}. Hay cambios pendientes de aplicar.` :
-    `En uso: ${applied}. Los cambios del borrador solo se publican al activar el evento.`;
+  $('content-active').textContent = !runtime?.fresh ? `Seleccionado: ${selected} · Sin confirmar` :
+    runtime.pending_changes ? `En uso: ${applied} · Por aplicar: ${selected}` :
+    `En uso: ${applied}`;
 }
 async function loadContent() {
   const [data, base] = await Promise.all([api('/api/content'), api('/api/content/base')]);
@@ -1187,6 +1273,34 @@ $('content-profile').addEventListener('change', event => {
   }
   renderContent(contentData.profiles.find(profile => profile.id === event.target.value));
 });
+$('content-delete').addEventListener('click', () => guarded($('content-delete'), async () => {
+  if (!contentLoaded || !contentId || globalSaving) return;
+  const id = contentId;
+  const saved = contentData.profiles.find(profile => profile.id === id);
+  const active = contentData.active?.id === id;
+  const name = saved?.name || $('content-name').value || 'este borrador';
+  const message = active ? `Se eliminará «${name}» y Arby volverá a la base compartida. Se guardarán los otros cambios pendientes y se reiniciará Arby.` :
+    `Se eliminará «${name}» con su contexto y frases.${contentDirty ? ' Los cambios de este borrador también se descartarán.' : ''}`;
+  if (!await confirmAction('Eliminar evento', message, true)) return;
+  const wasDirty = contentDirty;
+  const pendingEvent = eventApplyPending;
+  contentDirty = false;
+  if (eventApplyPending === id) eventApplyPending = undefined;
+  try {
+    if (active) {
+      await saveAndApply({eventId: null, deleteEventId: id});
+      if (contentData.profiles.some(profile => profile.id === id)) { contentDirty = wasDirty; eventApplyPending = pendingEvent; return; }
+    } else {
+      if (saved) contentData = await api('/api/content', 'DELETE', {id});
+      renderContent(contentData.profiles.find(profile => profile.id === contentData.active?.id) || contentData.profiles[0]);
+      renderContentList();
+      notice('Evento eliminado.');
+    }
+  } catch (error) {
+    if (contentData.profiles.some(profile => profile.id === id)) { contentDirty = wasDirty; eventApplyPending = pendingEvent; }
+    throw error;
+  } finally { pendingLabel(); }
+}));
 $('content-new').addEventListener('click', () => {
   if (!contentLoaded) return;
   if (contentDirty) { notice('Guarda el borrador antes de crear otro evento.', true); return; }
@@ -1227,7 +1341,7 @@ async function saveContentDraft() {
   contentDirty = false;
   eventApplyPending = contentId;
   renderContentList();
-  $('content-status').textContent = 'Borrador guardado. Activa el evento cuando quieras que Arby lo use.';
+  $('content-status').textContent = 'Borrador guardado. Pendiente de aplicar.';
 }
 $('content-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -1242,11 +1356,11 @@ function renderBaseContent(data) {
   $('base-content-upload-target').replaceChildren();
   $('base-content-nav').replaceChildren();
   const guidance = {
-    knowledge: ['Conocimiento', 'Los datos que Arby consulta para responder: historia, organización, personas y temas. Conserva los encabezados de Bloque A y Bloque B.'],
-    style: ['Identidad y comportamiento', 'Quién es Arby y cómo acompaña las conversaciones en modo oficina.'],
+    knowledge: ['Conocimiento', 'Información que Arby consulta para responder. Conserva los encabezados de Bloque A y Bloque B.'],
+    style: ['Identidad y comportamiento', 'Identidad y comportamiento en modo oficina.'],
     conversation_style: ['Forma de conversar', 'Tono, longitud y estilo de las respuestas en modo oficina.'],
-    clarification: ['Cuando no entiende', 'Cómo debe pedir una aclaración si la pregunta no está clara.'],
-    profile_event_style: ['Reglas de los eventos', 'Instrucciones comunes cuando hay un perfil de evento activo.'],
+    clarification: ['Cuando no entiende', 'Cómo pedir una aclaración.'],
+    profile_event_style: ['Reglas de los eventos', 'Se aplica a todos los perfiles de evento.'],
     event_style: ['Evento sin perfil', 'Comportamiento en modo evento cuando no has activado un perfil.'],
     venue: ['Lugar y organización', 'Información del lugar utilizada en modo evento cuando no hay un perfil activo.'],
     menu: ['Carta y productos', 'Productos y servicios utilizados en modo evento cuando no hay un perfil activo.'],
@@ -1290,8 +1404,8 @@ function renderBaseContent(data) {
   selectBaseField(data.fields.some(field => field.key === selectedBaseField) ? selectedBaseField : data.fields[0].key);
   baseContentDirty = false;
   $('base-content-status').textContent = data.published
-    ? 'Hay una base publicada. El borrador solo la sustituye cuando pulsas Aplicar cambios.'
-    : 'Se usa la base instalada. Puedes editar todos sus apartados y publicarlos desde aquí.';
+    ? 'Base personalizada. Estás editando su borrador.'
+    : 'Base original. Puedes editarla aquí.';
 }
 $('base-content-form').addEventListener('input', () => {
   baseContentDirty = true;
@@ -1303,7 +1417,7 @@ async function saveBaseDraft() {
   baseContentData = await api('/api/content/base', 'PUT', draft);
   baseContentDirty = false;
   baseApplyPending = true;
-  $('base-content-status').textContent = 'Borrador base guardado. Arby seguirá usando la versión anterior hasta que lo apliques.';
+  $('base-content-status').textContent = 'Borrador guardado. Pendiente de aplicar.';
 }
 $('base-content-form').addEventListener('submit', event => {
   event.preventDefault();
