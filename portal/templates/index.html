@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Arby · Mi Arby</title>
+  <link rel="icon" type="image/webp" href="/assets/arby.webp?v=1">
   <link rel="stylesheet" href="/static/portal.css?v=friendly-portal-3">
   <script src="/static/portal.js?v=friendly-portal-3" defer></script>
 </head>
@@ -136,7 +137,7 @@
         </div>
         <div id="content-event-panel" hidden>
         <div class="content-section-heading"><h2>Perfiles de evento</h2><p>Elige el contexto y las frases para cada ocasión.</p></div>
-        <div class="section-title"><div><label for="content-profile">Evento que estás editando</label><select id="content-profile"></select></div><div class="actions"><button id="content-new" class="secondary" type="button">Nuevo evento</button><button id="content-delete" class="quiet" type="button">Eliminar evento</button></div></div>
+        <div class="event-toolbar"><div class="event-picker"><label for="content-profile">Evento que estás editando</label><select id="content-profile"></select></div><div class="event-actions"><button id="content-new" class="secondary" type="button">Nuevo evento</button><button id="content-delete" class="secondary" type="button">Eliminar evento</button></div></div>
         <p id="content-empty" class="hint" hidden>No hay eventos guardados. Crea uno nuevo para empezar.</p>
         <form id="content-form">
           <div class="two-columns">
@@ -178,13 +179,13 @@
       <section data-view="network" id="view-network" hidden>
         <div class="connections-layout">
           <article class="panel connection-panel">
-            <div class="section-title"><div class="connection-heading"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-wifi"/></svg><h2>Wi-Fi</h2></div><button id="refresh-network" class="secondary" type="button">Buscar redes</button></div>
+            <div class="section-title"><div class="connection-heading"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-wifi"/></svg><h2>Wi-Fi</h2></div><div class="connection-controls"><button id="refresh-network" class="secondary" type="button">Buscar redes</button></div></div>
             <p id="network-status" class="connection-status" role="status" aria-live="polite">Consultando Wi-Fi…</p>
             <div id="wifi-networks" class="connection-list" aria-label="Redes Wi-Fi disponibles"></div>
             <details class="connection-help"><summary>Detalles de conexión</summary><p id="network-details" class="hint"></p><p class="hint">Cambiar de Wi-Fi puede desconectar el portal unos instantes. La red de soporte se conserva.</p><h3>Redes guardadas</h3><p id="wifi-known-status" class="hint"></p><ul id="wifi-known-networks"></ul></details>
           </article>
           <article class="panel connection-panel">
-            <div class="section-title"><div class="connection-heading"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-bluetooth"/></svg><h2>Bluetooth</h2></div><div class="actions"><button id="refresh-bluetooth" class="quiet" type="button" aria-label="Actualizar dispositivos Bluetooth" title="Actualizar">↻</button><button id="scan-bluetooth" class="secondary" type="button">Buscar</button></div></div>
+            <div class="section-title"><div class="connection-heading"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-bluetooth"/></svg><h2>Bluetooth</h2></div><div class="connection-controls"><button id="refresh-bluetooth" class="secondary connection-refresh" type="button" aria-label="Actualizar dispositivos Bluetooth" title="Actualizar">↻</button><button id="scan-bluetooth" class="secondary" type="button">Buscar</button></div></div>
             <p id="bluetooth-status" class="connection-status" role="status" aria-live="polite">Consultando Bluetooth…</p>
             <div id="bluetooth-devices" class="connection-list" aria-label="Dispositivos Bluetooth"></div>
             <details class="connection-help"><summary>Ayuda para conectar</summary><p class="hint">Pon el dispositivo en modo de emparejamiento y pulsa Buscar. Si requiere un PIN, empareja por SSH.</p><p class="hint">Para usar un altavoz conectado, selecciónalo en <a href="#audio">Sonido</a>.</p><p id="bluetooth-hidden" class="hint" hidden></p></details>

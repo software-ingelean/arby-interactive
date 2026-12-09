@@ -206,6 +206,10 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     def brand_asset(request):
         return FileResponse((Path(__file__).resolve().parents[1] / 'assets' / 'arby.webp').open('rb'), content_type='image/webp')
 
+    @route('/favicon.ico', ['GET'])
+    def favicon(request):
+        return brand_asset(request)
+
     def visits_report(request):
         result = report(database, request.GET.get('start'), request.GET.get('end'))
         status = runtime_status(database)
