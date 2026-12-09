@@ -112,7 +112,7 @@
           </div>
         </section>
       </form>
-      <div id="savebar" class="savebar" hidden><div><strong id="save-title">Configuración de Arby</strong><p id="pending">Sin cambios pendientes.</p></div><div class="actions"><button id="apply" type="submit" form="settings-form">Guardar y aplicar</button></div></div>
+
 
       <section data-view="content" id="view-content" hidden>
         <p id="content-active" class="callout" role="status">Consultando el contenido activo…</p>
@@ -121,7 +121,7 @@
           <button id="content-scope-event" class="content-scope" type="button" aria-pressed="false" aria-controls="content-event-panel"><strong>Perfiles de evento</strong><span>Contexto y frases para cada ocasión</span></button>
         </div>
         <div id="content-base-panel">
-          <div class="content-section-heading"><h2>Base de Arby</h2><p>Elige un apartado para editar su contenido. Guardar conserva el borrador; aplicar reinicia Arby con los cambios.</p></div>
+          <div class="content-section-heading"><h2>Base de Arby</h2><p>Elige un apartado para editar su contenido. El guardado incluye los cambios pendientes de todas las pantallas. Aplicar reinicia Arby una sola vez.</p></div>
           <form id="base-content-form">
             <div class="base-editor-layout"><nav id="base-content-nav" class="base-editor-nav" aria-label="Apartados de la base"></nav><article class="panel base-editor-panel"><div id="base-content-fields"></div></article></div>
             <details class="content-import panel"><summary>Añadir un documento al borrador</summary>
@@ -129,7 +129,7 @@
             <label for="base-content-file">Añadir texto (.txt o .md)</label><input id="base-content-file" type="file" accept=".txt,.md,text/plain,text/markdown">
             <p class="hint">En conocimiento, conserva un Bloque A de instrucciones y un Bloque B de fichas. Las fichas de trabajadores se usan en oficina. Publicar conocimiento nuevo reconstruye su búsqueda durante el arranque y puede tardar.</p>
             </details>
-            <div class="content-actionbar"><div><p id="base-content-status" class="hint" role="status">Consultando la base…</p></div><div class="actions"><button id="base-content-save" type="submit" class="secondary">Guardar borrador</button><button id="base-content-publish" type="button">Aplicar cambios</button></div></div>
+            <div class="content-actionbar"><div><p id="base-content-status" class="hint" role="status">Consultando la base…</p></div><div class="actions"><button id="base-content-save" type="submit" class="secondary">Guardar todo sin aplicar</button><button id="base-content-publish" type="button">Guardar todo y aplicar</button></div></div>
             <details class="content-reset"><summary>Restaurar la base original</summary><p class="hint">Vuelve al contenido instalado. Tu borrador y los perfiles de evento se conservan.</p><button id="base-content-restore" type="button" class="secondary">Restaurar base instalada</button></details>
           </form>
           <p class="hint">El formato de respuesta que controla la voz, las expresiones y las luces lo mantiene la aplicación.</p>
@@ -156,7 +156,7 @@
               <a class="text-link" href="#experience">Ajustar modo e intervalos en Experiencia</a>
             </article>
           </div>
-          <div class="content-actionbar"><div><p id="content-status" class="hint" role="status">Guarda un borrador o activa el evento para que Arby lo use.</p></div><div class="actions"><button id="content-save" type="submit" class="secondary">Guardar borrador</button><button id="content-activate" type="button">Activar evento</button></div></div>
+          <div class="content-actionbar"><div><p id="content-status" class="hint" role="status">Guarda un borrador o activa el evento para que Arby lo use.</p></div><div class="actions"><button id="content-save" type="submit" class="secondary">Guardar todo sin aplicar</button><button id="content-activate" type="button">Guardar todo y activar evento</button></div></div>
           <details class="content-reset"><summary>Dejar de usar un perfil de evento</summary><p class="hint">Arby usará únicamente la base compartida. Los perfiles guardados se conservan.</p><button id="content-default" type="button" class="secondary">Usar solo la base</button></details>
         </form>
         </div>
@@ -224,10 +224,11 @@
           <h2>Configuración de Arby</h2>
 
           <p id="configuration-environment" class="hint" role="status"></p>
-          <form id="configuration-form"><div id="configuration-fields" class="configuration-categories"></div><div class="actions"><button id="configuration-apply" type="submit">Guardar y aplicar</button><button id="configuration-reload" type="button" class="secondary">Recargar</button></div></form>
+          <form id="configuration-form"><div id="configuration-fields" class="configuration-categories"></div><div class="actions"><button id="configuration-apply" type="submit">Guardar todo y aplicar</button><button id="configuration-reload" type="button" class="secondary">Recargar</button></div></form>
         </article>
       </section>
       <footer>Arby</footer>
+      <div id="savebar" class="savebar" hidden><div><strong id="save-title">Configuración de Arby</strong><p id="pending">Sin cambios pendientes.</p></div><div class="actions"><button id="apply" type="button">Guardar todo y aplicar</button></div></div>
     </main>
   </div>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>

@@ -752,3 +752,26 @@ La vista separa **Base de Arby** y **Perfiles de evento**. La base abre en
 cambiar de apartado sin perder lo escrito. Importar documentos y restaurar
 contenido son opciones desplegables. Las acciones de guardar y aplicar aparecen
 junto al estado del borrador, con una distribución adaptada a pantallas pequeñas.
+
+## Guardado general
+
+**Guardar todo y aplicar** reúne los cambios pendientes de Sonido, Experiencia,
+Administración, Base de Arby y el perfil de evento editado. Se puede usar desde
+cualquiera de esas pantallas, sin guardar primero otra. La barra general enumera
+los apartados pendientes. Los cambios explícitos de Administración prevalecen
+sobre los controles básicos coincidentes.
+
+Se guardan los borradores, se publica la base modificada, se activa el perfil
+editado y se solicita un único reinicio de Arby. Si se elige restaurar la base o
+usar solo la base, se conservan primero los demás borradores y se respeta esa
+selección. **Guardar todo sin aplicar** guarda los mismos apartados, pero no
+publica contexto ni reinicia; quedan pendientes para el próximo guardado general.
+Las operaciones de usuarios y conexiones conservan sus propios botones.
+
+Antes de guardar se comprueban los campos de todas las pantallas pendientes.
+Si alguno falla, se muestra su pantalla y se conservan los demás cambios. Si una
+petición falla después de guardar otros apartados, no se reinicia Arby y se
+mantiene lo restante para reintentar; el guardado de varios apartados no es una
+transacción única. Si falla únicamente el reinicio, los cambios ya guardados se
+pueden aplicar con el mismo botón. Pruebas del flujo del navegador:
+`node portal/tests/global_save.test.cjs`.

@@ -28,7 +28,8 @@ const componentIcons = {trill: 'hand', microphone: 'mic', speaker: 'sound', eyes
 const componentNames = {trill: 'Toques', microphone: 'Micrófono', speaker: 'Altavoz', eyes: 'Ojos', strip: 'Tira de luces'};
 const stateLabels = {ready: 'Listo', disabled: 'Desactivado', error: 'Revisar', unknown: 'Sin datos'};
 let currentRole = null;
-let configurationDirty = false, configurationLoaded = false;
+let configurationDirty = false, configurationLoaded = false, globalSaving = false;
+let baseApplyPending = false, eventApplyPending;
 let csrf = '', dirty = false, filled = false, latest = null, timer = null;
 let noticeTimer, refreshing = false, audioLoading = false, audioDevices = [];
 let audioDraft = {input: null, output: null}, audioInventory = null;
@@ -126,6 +127,8 @@ async function showPortal() {
   contentLoaded = false;
   contentDirty = false;
   baseContentDirty = false;
+  baseApplyPending = false;
+  eventApplyPending = undefined;
   document.querySelectorAll('[data-admin]').forEach(node => {
     node.hidden = currentRole !== 'admin';
     node.querySelectorAll('input, select, button').forEach(input => input.disabled = currentRole !== 'admin');
@@ -158,7 +161,7 @@ function navigate() {
   $('page-title').textContent = views[view][0];
   $('page-description').textContent = views[view][1];
   document.title = `${views[view][0]} · Arby`;
-  $('savebar').hidden = !['audio', 'experience'].includes(view);
+  pendingLabel();
   if (!$('portal').hidden) {
     if (view === 'configuration') loadUsers().catch(error => notice(error.message, true));
     if (view === 'configuration' && !configurationLoaded) loadConfiguration().catch(error => notice(error.message, true));
@@ -188,10 +191,19 @@ async function guarded(button, action) {
   finally { button.disabled = Boolean(powerMessage && !powerUntil); updateTestButtons(); }
 }
 
+function pendingSections() {
+  return [dirty && 'Sonido y Experiencia', configurationDirty && 'Administración',
+    (baseContentDirty || baseApplyPending) && 'Base de Arby',
+    (contentDirty || eventApplyPending !== undefined) && 'Perfil de evento'].filter(Boolean);
+}
 function pendingLabel() {
-  $('pending').textContent = dirty ? 'Tienes ajustes sin guardar.' : latest?.runtime.pending_changes ?
-    'Falta aplicar los cambios.' : 'Sin cambios pendientes.';
-  $('save-title').textContent = dirty ? 'Cambios sin guardar' : latest?.runtime.pending_changes ? 'Listo para aplicar' : 'Configuración de Arby';
+  const sections = pendingSections();
+  $('pending').textContent = globalSaving ? 'Guardando los cambios de todas las pantallas…' : sections.length ?
+    `Pendiente: ${sections.join(' · ')}. Aplicar incluye todo y reinicia Arby una sola vez.` :
+    latest?.runtime.pending_changes ? 'Todo guardado. Falta aplicar los cambios.' : 'Sin cambios pendientes.';
+  $('save-title').textContent = 'Guardado general';
+  $('savebar').hidden = !globalSaving && !sections.length && !latest?.runtime.pending_changes &&
+    !['audio', 'experience', 'configuration', 'content'].includes(currentView());
 }
 
 function fill(data) {
@@ -323,7 +335,7 @@ function updateTestButtons() {
 }
 
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing || globalSaving) return;
   refreshing = true;
   try {
     const data = await api('/api/status');
@@ -563,58 +575,140 @@ $('settings-form').addEventListener('input', () => {
   pendingLabel();
   updateVisibility(latest?.runtime || {});
 });
+function basicSettingsPayload() {
+  const value = id => Number($(id).value);
+  const rate = value('rate');
+  const payload = {
+    ambient: {mode: $('mode').value, phrases_enabled: $('phrases-enabled').checked, gesture_min_seconds: value('gesture-min'), gesture_max_seconds: value('gesture-max'),
+      invitation_min_seconds: value('invitation-min'), invitation_max_seconds: value('invitation-max')},
+    controls: {trill: $('trill-enabled').checked, mute: !$('voice-on').checked, rate: `${rate >= 0 ? '+' : ''}${rate}%`, playback_volume: value('playback-volume'), mic_gain_db: value('gain'),
+      mic_channel: $('mic-channel').value, matrix_brightness: value('matrix-brightness'), strip_brightness: value('strip-brightness')},
+    audio: audioDraft,
+  };
+  if (currentRole === 'comercial') {
+    delete payload.audio;
+    payload.controls = Object.fromEntries(Object.entries(payload.controls).filter(([key]) => ['mute', 'rate', 'playback_volume', 'matrix_brightness', 'strip_brightness'].includes(key)));
+  }
+  return payload;
+}
+function administrationPayload() {
+  const values = {}, reset = [];
+  for (const wrapper of $('configuration-fields').querySelectorAll('[data-config-key]')) {
+    const input = wrapper.querySelector('select, input');
+    if (wrapper.dataset.reset === 'true') reset.push(wrapper.dataset.configKey);
+    else if (wrapper.dataset.changed === 'true') {
+      values[wrapper.dataset.configKey] = input.dataset.type === 'bool' ? input.value === 'true' :
+        ['int', 'float'].includes(input.dataset.type) ? (input.value === '' ? null : Number(input.value)) :
+        input.dataset.secret !== 'true' && !['GEMINI_FALLBACK_MODELS', 'ARBY_LOG_FILE'].includes(wrapper.dataset.configKey) && input.value === '' ? null : input.value;
+    }
+  }
+  return {values, reset};
+}
+function validatePendingForms() {
+  for (const [pending, id, view] of [[dirty, 'settings-form', 'audio'], [configurationDirty, 'configuration-form', 'configuration'],
+      [contentDirty, 'content-form', 'content'], [baseContentDirty, 'base-content-form', 'content']]) {
+    if (!pending) continue;
+    const invalid = $(id).querySelector(':invalid');
+    if (invalid) {
+      location.hash = invalid.closest('[data-view]')?.dataset.view || view;
+      navigate();
+      if (id === 'content-form') selectContentScope('event');
+      if (id === 'base-content-form') {
+        selectContentScope('base');
+        if (invalid.id.startsWith('base-content-')) selectBaseField(invalid.id.slice('base-content-'.length));
+      }
+      invalid.reportValidity();
+      throw new Error('Revisa el campo indicado antes de guardar. Los otros cambios se conservan.');
+    }
+  }
+}
+async function savePendingDrafts() {
+  let configurationResult;
+  if (dirty) {
+    await api('/api/settings', 'PUT', basicSettingsPayload());
+    dirty = false;
+    filled = false;
+    if (!configurationDirty) configurationLoaded = false;
+  }
+  // Explicit administrator edits take precedence over overlapping basic controls.
+  if (configurationDirty) {
+    configurationResult = await api('/api/admin/configuration', 'PUT', administrationPayload());
+    configurationDirty = false;
+    configurationLoaded = false;
+    filled = false;
+  }
+  if (baseContentDirty) await saveBaseDraft();
+  if (contentDirty) await saveContentDraft();
+  return configurationResult;
+}
+async function runGlobalSave({apply = true, ...options} = {}) {
+  if (globalSaving) return;
+  if ((options.baseAction || Object.hasOwn(options, 'eventId')) && !contentLoaded) {
+    throw new Error('Espera a que se cargue Contexto y frases antes de aplicar su contenido.');
+  }
+  validatePendingForms();
+  if (apply && latest?.runtime?.fresh && (latest.runtime.visitor_busy ?? latest.runtime.busy)) {
+    if (!await confirmAction('Guardar todo y aplicar', 'Se guardarán los cambios pendientes de todas las pantallas y se reiniciará Arby una sola vez. Esto interrumpirá la conversación. ¿Continuar?')) return;
+  }
+  validatePendingForms();
+  globalSaving = true;
+  pendingLabel();
+  const controls = [...$('portal').querySelectorAll('input, select, textarea, button')];
+  const disabled = controls.map(node => node.disabled);
+  controls.forEach(node => { node.disabled = true; });
+  let completed = false;
+  let configurationResult;
+  try {
+    configurationResult = await savePendingDrafts();
+    if (apply) {
+      const baseAction = options.baseAction || (baseApplyPending ? 'publish' : null);
+      const eventId = Object.hasOwn(options, 'eventId') ? options.eventId : eventApplyPending;
+      if (baseAction) {
+        baseContentData = await api('/api/content/base', 'POST', {action: baseAction});
+        baseApplyPending = false;
+        $('base-content-status').textContent = 'Base guardada. Se aplicará con el reinicio de Arby.';
+      }
+      if (eventId !== undefined) {
+        contentData = await api('/api/content/activate', 'POST', {id: eventId});
+        eventApplyPending = undefined;
+        renderContentList();
+      }
+      try {
+        const result = await api('/api/restart', 'POST', {target: 'arby'});
+        powerMessage = result.message;
+        powerUntil = Date.now() + 12000;
+      } catch (error) {
+        throw new Error(`Todo quedó guardado, pero no se pudo reiniciar Arby. Pulsa «Guardar todo y aplicar» para reintentar. ${error.message}`);
+      }
+    }
+    completed = true;
+  } catch (error) {
+    throw new Error(`${error.message} Los cambios que aún no se guardaron siguen en sus editores.`);
+  } finally {
+    controls.forEach((node, index) => { node.disabled = disabled[index]; });
+    globalSaving = false;
+    pendingLabel();
+  }
+  if (completed) {
+    await refresh();
+    if (currentRole === 'admin' && currentView() === 'configuration' && !configurationLoaded) await loadConfiguration();
+    const sync = configurationResult?.proximity_sync;
+    notice(sync === 'missing_ip' ? 'Todo guardado. Falta la IP del ESP32 para enviar la distancia.' :
+      sync === 'unconfirmed' ? 'Todo guardado. El ESP32 no confirmó la distancia.' :
+      apply ? 'Todos los cambios guardados. Arby se está reiniciando para aplicarlos.' : 'Todos los borradores guardados. Pulsa «Guardar todo y aplicar» para activarlos.',
+      ['missing_ip', 'unconfirmed'].includes(sync));
+  }
+  return configurationResult;
+}
+async function saveAndApply(options = {}) { return runGlobalSave(options); }
 $('settings-form').addEventListener('submit', event => {
   event.preventDefault();
-  const invalid = $('settings-form').querySelector(':invalid');
-  if (invalid) {
-    location.hash = invalid.closest('[data-view]').dataset.view;
-    navigate();
-    invalid.reportValidity();
-    return;
-  }
-  guarded(event.submitter, async () => {
-    if (configurationDirty) throw new Error('Guarda y aplica primero los cambios de Administración.');
-    const value = id => Number($(id).value);
-    const rate = value('rate');
-    const payload = {
-      ambient: {mode: $('mode').value, phrases_enabled: $('phrases-enabled').checked, gesture_min_seconds: value('gesture-min'), gesture_max_seconds: value('gesture-max'),
-        invitation_min_seconds: value('invitation-min'), invitation_max_seconds: value('invitation-max')},
-      controls: {trill: $('trill-enabled').checked, mute: !$('voice-on').checked, rate: `${rate >= 0 ? '+' : ''}${rate}%`, playback_volume: value('playback-volume'), mic_gain_db: value('gain'),
-        mic_channel: $('mic-channel').value, matrix_brightness: value('matrix-brightness'), strip_brightness: value('strip-brightness')},
-      audio: audioDraft,
-    };
-    if (currentRole === 'comercial') {
-      delete payload.audio;
-      payload.controls = Object.fromEntries(Object.entries(payload.controls).filter(([key]) => ['mute', 'rate', 'playback_volume', 'matrix_brightness', 'strip_brightness'].includes(key)));
-    }
-    await saveAndApply(async () => {
-      await api('/api/settings', 'PUT', payload);
-      configurationLoaded = false;
-      dirty = false;
-    });
-  });
+  guarded(event.submitter || $('apply'), () => saveAndApply());
 });
-
-async function saveAndApply(save) {
-  if (latest?.runtime?.fresh && (latest.runtime.visitor_busy ?? latest.runtime.busy)) {
-    if (!await confirmAction('Guardar y aplicar', 'Arby está conversando. Aplicar los ajustes interrumpirá la conversación. ¿Continuar?')) return;
-  }
-  const saved = await save();
-  try {
-    const result = await api('/api/restart', 'POST', {target: 'arby'});
-    powerMessage = result.message;
-    powerUntil = Date.now() + 12000;
-  } catch (error) {
-    await refresh();
-    throw new Error(`Los ajustes se guardaron, pero no se pudo reiniciar Arby. Pulsa «Guardar y aplicar» para reintentar. ${error.message}`);
-  }
-  await refresh();
-  notice('Ajustes guardados. Arby se está reiniciando para aplicarlos.');
-  return saved;
-}
+$('apply').addEventListener('click', () => guarded($('apply'), () => saveAndApply()));
 
 async function energyAction(target) {
-  if ((dirty || configurationDirty) && target === 'arby') { notice('Guarda primero los ajustes que acabas de cambiar.', true); return; }
+  if (target === 'arby' && pendingSections().length) { await saveAndApply(); return; }
   const shutdown = target === 'shutdown';
   const title = shutdown ? 'Apagar la Raspberry' : target === 'arby' ? 'Reiniciar Arby' : 'Reiniciar la Raspberry';
   let description = shutdown ? 'Se cerrarán los servicios y el equipo se apagará. El panel dejará de responder y tendrás que encender la Raspberry físicamente para volver a usarla.' :
@@ -896,6 +990,7 @@ function showConfigurationHelp(field, row, input) {
     input.disabled = row.dataset.reset === 'true';
     row.classList.toggle('configuration-reset', input.disabled);
     configurationDirty = true;
+    pendingLabel();
     updateReset();
     $('configuration-help-dialog').close();
   };
@@ -952,6 +1047,7 @@ async function loadConfiguration() {
       row.dataset.changed = 'true';
       row.classList.add('configuration-changed');
       configurationDirty = true;
+    pendingLabel();
     });
     const equals = document.createElement('span');
     equals.className = 'configuration-equals';
@@ -974,37 +1070,9 @@ async function loadConfiguration() {
 $('configuration-reload').addEventListener('click', () => guarded($('configuration-reload'), loadConfiguration));
 $('configuration-form').addEventListener('submit', event => {
   event.preventDefault();
-  guarded(event.submitter, async () => {
-    if (dirty) throw new Error('Guarda primero los ajustes básicos que acabas de cambiar.');
-    const values = {}, reset = [];
-    for (const wrapper of $('configuration-fields').querySelectorAll('[data-config-key]')) {
-      const input = wrapper.querySelector('select, input');
-      if (wrapper.dataset.reset === 'true') reset.push(wrapper.dataset.configKey);
-      else if (wrapper.dataset.changed === 'true') {
-        values[wrapper.dataset.configKey] = input.dataset.type === 'bool' ? input.value === 'true' :
-          ['int', 'float'].includes(input.dataset.type) ? (input.value === '' ? null : Number(input.value)) :
-          input.dataset.secret !== 'true' && !['GEMINI_FALLBACK_MODELS', 'ARBY_LOG_FILE'].includes(wrapper.dataset.configKey) && input.value === '' ? null : input.value;
-      }
-    }
-    const saved = await saveAndApply(async () => {
-      const result = await api('/api/admin/configuration', 'PUT', {values, reset});
-      configurationDirty = false;
-      configurationLoaded = false;
-      filled = false;
-      return result;
-    });
-    if (!saved) return;
-    // Keep hardware synchronization warnings visible after requesting the restart.
-    if (saved.proximity_sync === 'missing_ip') {
-      notice('Ajustes guardados y reinicio solicitado. Falta la IP del ESP32 para enviar la distancia.', true);
-    } else if (saved.proximity_sync === 'unconfirmed') {
-      notice('Ajustes guardados y reinicio solicitado. El ESP32 no confirmó la distancia; revisa su conexión.', true);
-    }
-    await loadConfiguration();
-  });
+  guarded(event.submitter, () => saveAndApply());
 });
 
-let portalUsers = [];
 async function loadUsers() {
   const data = await api('/api/admin/users');
   portalUsers = data.users;
@@ -1058,7 +1126,7 @@ $('users-form').addEventListener('submit', async event => {
   } finally { submit.disabled = false; }
 });
 
-let contentLoaded = false, contentDirty = false, contentData = null, contentId = null, contentBusy = false;
+let contentLoaded = false, contentDirty = false, contentData = null, contentId = null;
 let baseContentData = null, baseContentDirty = false;
 let selectedBaseField = 'knowledge';
 function selectContentScope(scope) {
@@ -1080,19 +1148,7 @@ function selectBaseField(key) {
   $('base-content-upload-target').value = key;
 }
 $('base-content-upload-target').addEventListener('change', event => selectBaseField(event.target.value));
-async function contentWork(action, formId = 'content-form') {
-  if (contentBusy || !contentLoaded) return;
-  if (!$(formId).reportValidity()) return;
-  contentBusy = true;
-  const controls = [...$('view-content').querySelectorAll('input, textarea, select, button')];
-  const states = controls.map(node => node.disabled);
-  controls.forEach(node => { node.disabled = true; });
-  try { return await action(); }
-  finally {
-    controls.forEach((node, index) => { node.disabled = states[index]; });
-    contentBusy = false;
-  }
-}
+
 function renderContent(profile) {
   contentId = profile.id;
   for (const key of ['name', 'instructions', 'context']) $(`content-${key}`).value = profile[key];
@@ -1138,10 +1194,12 @@ $('content-new').addEventListener('click', () => {
   $('content-profile').add(new Option('Nuevo evento', contentId));
   $('content-profile').value = contentId;
   contentDirty = true;
+  pendingLabel();
   $('content-name').focus();
 });
 $('content-form').addEventListener('input', () => {
   contentDirty = true;
+  pendingLabel();
   $('content-status').textContent = 'Hay cambios sin guardar en este borrador.';
 });
 $('content-file').addEventListener('change', async event => {
@@ -1155,6 +1213,7 @@ $('content-file').addEventListener('change', async event => {
     if (combined.length > 24000) throw new Error('El contexto combinado supera los 24 000 caracteres. Resume o divide el documento.');
     $('content-context').value = combined;
     contentDirty = true;
+  pendingLabel();
     $('content-status').textContent = `Se añadió ${file.name}. Revisa el texto y guarda el borrador.`;
   } catch (error) { notice(error.message, true); }
   finally { event.target.value = ''; }
@@ -1166,29 +1225,16 @@ async function saveContentDraft() {
   for (const key of ['greetings', 'phrases']) profile[key] = $(`content-${key}`).value.split('\n').map(line => line.trim()).filter(Boolean);
   contentData = await api('/api/content', 'PUT', profile);
   contentDirty = false;
+  eventApplyPending = contentId;
   renderContentList();
   $('content-status').textContent = 'Borrador guardado. Activa el evento cuando quieras que Arby lo use.';
 }
 $('content-form').addEventListener('submit', event => {
   event.preventDefault();
-  guarded($('content-save'), () => contentWork(saveContentDraft));
+  guarded($('content-save'), () => runGlobalSave({apply: false}));
 });
-$('content-activate').addEventListener('click', () => guarded($('content-activate'), () => contentWork(async () => {
-  if (dirty || configurationDirty) throw new Error('Guarda primero los ajustes pendientes de Sonido, Experiencia o Administración.');
-  await saveContentDraft();
-  await saveAndApply(async () => {
-    contentData = await api('/api/content/activate', 'POST', {id: contentId});
-    renderContentList();
-  });
-})));
-$('content-default').addEventListener('click', () => guarded($('content-default'), () => contentWork(async () => {
-  if (dirty || configurationDirty) throw new Error('Guarda primero los otros ajustes pendientes.');
-  if (contentDirty) throw new Error('Guarda el borrador antes de cambiar el contenido activo.');
-  await saveAndApply(async () => {
-    contentData = await api('/api/content/activate', 'POST', {id: null});
-    renderContentList();
-  });
-})));
+$('content-activate').addEventListener('click', () => guarded($('content-activate'), () => saveAndApply({eventId: contentId})));
+$('content-default').addEventListener('click', () => guarded($('content-default'), () => saveAndApply({eventId: null})));
 
 function renderBaseContent(data) {
   baseContentData = data;
@@ -1249,33 +1295,22 @@ function renderBaseContent(data) {
 }
 $('base-content-form').addEventListener('input', () => {
   baseContentDirty = true;
+  pendingLabel();
   $('base-content-status').textContent = 'Hay cambios sin guardar en la base.';
 });
 async function saveBaseDraft() {
   const draft = Object.fromEntries(baseContentData.fields.map(field => [field.key, $(`base-content-${field.key}`).value]));
   baseContentData = await api('/api/content/base', 'PUT', draft);
   baseContentDirty = false;
+  baseApplyPending = true;
   $('base-content-status').textContent = 'Borrador base guardado. Arby seguirá usando la versión anterior hasta que lo apliques.';
 }
 $('base-content-form').addEventListener('submit', event => {
   event.preventDefault();
-  guarded($('base-content-save'), () => contentWork(saveBaseDraft, 'base-content-form'));
+  guarded($('base-content-save'), () => runGlobalSave({apply: false}));
 });
-$('base-content-publish').addEventListener('click', () => guarded($('base-content-publish'), () => contentWork(async () => {
-  if (dirty || configurationDirty) throw new Error('Guarda primero los ajustes pendientes de Sonido, Experiencia o Administración.');
-  await saveBaseDraft();
-  await saveAndApply(async () => {
-    baseContentData = await api('/api/content/base', 'POST', {action: 'publish'});
-    $('base-content-status').textContent = 'Base publicada. Arby la cargará al reiniciar; el conocimiento nuevo puede tardar en preparar su búsqueda. Comprueba el estado en Inicio.';
-  });
-}, 'base-content-form')));
-$('base-content-restore').addEventListener('click', () => guarded($('base-content-restore'), () => contentWork(async () => {
-  if (baseContentDirty || dirty || configurationDirty) throw new Error('Guarda los borradores y ajustes pendientes antes de restaurar.');
-  await saveAndApply(async () => {
-    baseContentData = await api('/api/content/base', 'POST', {action: 'restore'});
-    $('base-content-status').textContent = 'Seleccionada la base instalada. Se conserva tu borrador y el perfil de evento seleccionado.';
-  });
-}, 'base-content-form')));
+$('base-content-publish').addEventListener('click', () => guarded($('base-content-publish'), () => saveAndApply({baseAction: 'publish'})));
+$('base-content-restore').addEventListener('click', () => guarded($('base-content-restore'), () => saveAndApply({baseAction: 'restore'})));
 $('base-content-file').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file || !baseContentData) return;
@@ -1284,7 +1319,7 @@ $('base-content-file').addEventListener('change', async event => {
     if (!/\.(txt|md)$/i.test(file.name) || file.size > field.limit * 4) throw new Error('Selecciona un archivo .txt o .md dentro del límite del apartado.');
     const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
     if (text.includes('\0')) throw new Error('El archivo debe contener texto UTF-8.');
-    if (contentBusy) throw new Error('Espera a que termine la operación actual y vuelve a añadir el archivo.');
+    if (globalSaving) throw new Error('Espera a que termine la operación actual y vuelve a añadir el archivo.');
     const input = $(`base-content-${field.key}`);
     const combined = [input.value.trim(), text.trim()].filter(Boolean).join('\n\n');
     if (combined.length > field.limit) throw new Error(`El apartado admite hasta ${field.limit} caracteres.`);
@@ -1292,6 +1327,7 @@ $('base-content-file').addEventListener('change', async event => {
     selectBaseField(field.key);
     input.dispatchEvent(new Event('input', {bubbles: true}));
     baseContentDirty = true;
+  pendingLabel();
     $('base-content-status').textContent = `Se añadió ${file.name}. Revisa y guarda el borrador base.`;
   } catch (error) { notice(error.message, true); }
   finally { event.target.value = ''; }
