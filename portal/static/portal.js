@@ -8,6 +8,7 @@ const views = {
   overview: ['¿Cómo está Arby?', ''],
   audio: ['Sonido', ''],
   experience: ['Experiencia', ''],
+  content: ['Contexto y frases', ''],
   tests: ['Probar Arby', ''],
   network: ['Conexión', ''],
   system: ['Encender y apagar', ''],
@@ -122,6 +123,9 @@ async function showPortal() {
   currentRole = session.role;
   configurationLoaded = false;
   configurationDirty = false;
+  contentLoaded = false;
+  contentDirty = false;
+  baseContentDirty = false;
   document.querySelectorAll('[data-admin]').forEach(node => {
     node.hidden = currentRole !== 'admin';
     node.querySelectorAll('input, select, button').forEach(input => input.disabled = currentRole !== 'admin');
@@ -159,6 +163,7 @@ function navigate() {
     if (view === 'configuration') loadUsers().catch(error => notice(error.message, true));
     if (view === 'configuration' && !configurationLoaded) loadConfiguration().catch(error => notice(error.message, true));
     if (view === 'visits') loadVisits().catch(error => { $('visits-summary').textContent = error.message; });
+    if (view === 'content' && !contentLoaded) loadContent().catch(error => { $('content-status').textContent = error.message; });
     if (currentRole === 'admin' && view === 'audio' && (!audioInventory || Date.now() - audioChecked > 3000)) loadAudio().catch(error => notice(error.message, true));
     if (view === 'network') loadBluetooth(true).catch(error => notice(error.message, true));
     if (view === 'network' && !networkLoaded) $('refresh-network').click();
@@ -323,6 +328,7 @@ async function refresh() {
   try {
     const data = await api('/api/status');
     latest = data;
+    if (contentLoaded) renderContentActive();
     const runtime = data.runtime;
     const okay = runtime.fresh && runtime.state === 'ready';
     $('connection').textContent = powerMessage && !powerUntil ? 'Apagado solicitado' : 'Portal conectado';
@@ -1050,4 +1056,191 @@ $('users-form').addEventListener('submit', async event => {
       $('users-error').hidden = false;
     } else notice(error.message, true);
   } finally { submit.disabled = false; }
+});
+
+let contentLoaded = false, contentDirty = false, contentData = null, contentId = null, contentBusy = false;
+let baseContentData = null, baseContentDirty = false;
+async function contentWork(action, formId = 'content-form') {
+  if (contentBusy || !contentLoaded) return;
+  if (!$(formId).reportValidity()) return;
+  contentBusy = true;
+  const controls = [...$('view-content').querySelectorAll('input, textarea, select, button')];
+  const states = controls.map(node => node.disabled);
+  controls.forEach(node => { node.disabled = true; });
+  try { return await action(); }
+  finally {
+    controls.forEach((node, index) => { node.disabled = states[index]; });
+    contentBusy = false;
+  }
+}
+function renderContent(profile) {
+  contentId = profile.id;
+  for (const key of ['name', 'instructions', 'context']) $(`content-${key}`).value = profile[key];
+  for (const key of ['greetings', 'phrases']) $(`content-${key}`).value = profile[key].join('\n');
+  contentDirty = false;
+  $('content-status').textContent = 'Guardar borrador no cambia el perfil activo. Activar reinicia Arby para aplicarlo.';
+}
+function renderContentList() {
+  const select = $('content-profile');
+  select.replaceChildren(...contentData.profiles.map(profile => new Option(profile.name, profile.id)));
+  select.value = contentId;
+  renderContentActive();
+}
+function renderContentActive() {
+  const selected = contentData?.active?.name || 'Base compartida';
+  const runtime = latest?.runtime;
+  const applied = runtime?.effective?.event_profile?.name || 'Base compartida';
+  $('content-active').textContent = !runtime?.fresh ? `Seleccionado: ${selected}. Arby no ha confirmado qué perfil está usando.` :
+    runtime.pending_changes ? `Seleccionado: ${selected}. En uso: ${applied}. Hay cambios pendientes de aplicar.` :
+    `En uso: ${applied}. Los cambios del borrador solo se publican al activar el evento.`;
+}
+async function loadContent() {
+  const [data, base] = await Promise.all([api('/api/content'), api('/api/content/base')]);
+  renderBaseContent(base);
+  contentData = data;
+  const profile = data.profiles.find(item => item.id === data.active?.id) || data.profiles[0];
+  renderContent(profile);
+  renderContentList();
+  contentLoaded = true;
+}
+$('content-profile').addEventListener('change', event => {
+  if (contentDirty) {
+    event.target.value = contentId;
+    notice('Guarda el borrador antes de cambiar de evento.', true);
+    return;
+  }
+  renderContent(contentData.profiles.find(profile => profile.id === event.target.value));
+});
+$('content-new').addEventListener('click', () => {
+  if (!contentLoaded) return;
+  if (contentDirty) { notice('Guarda el borrador antes de crear otro evento.', true); return; }
+  renderContent({id: `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`, name: '', instructions: '', context: '', greetings: ['¡Hola! Soy Arby. ¡Qué gusto recibirte!'], phrases: []});
+  $('content-profile').add(new Option('Nuevo evento', contentId));
+  $('content-profile').value = contentId;
+  contentDirty = true;
+  $('content-name').focus();
+});
+$('content-form').addEventListener('input', () => {
+  contentDirty = true;
+  $('content-status').textContent = 'Hay cambios sin guardar en este borrador.';
+});
+$('content-file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (!/\.(txt|md)$/i.test(file.name) || file.size > 96000) throw new Error('Selecciona un archivo .txt o .md de hasta 96 KB.');
+    const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+    if (text.includes('\0')) throw new Error('El archivo debe contener texto UTF-8.');
+    const combined = [$('content-context').value.trim(), text.trim()].filter(Boolean).join('\n\n');
+    if (combined.length > 24000) throw new Error('El contexto combinado supera los 24 000 caracteres. Resume o divide el documento.');
+    $('content-context').value = combined;
+    contentDirty = true;
+    $('content-status').textContent = `Se añadió ${file.name}. Revisa el texto y guarda el borrador.`;
+  } catch (error) { notice(error.message, true); }
+  finally { event.target.value = ''; }
+});
+async function saveContentDraft() {
+  if (!$('content-form').reportValidity()) throw new Error('Completa el nombre, el contexto y al menos un saludo.');
+  const profile = {id: contentId};
+  for (const key of ['name', 'instructions', 'context']) profile[key] = $(`content-${key}`).value.trim();
+  for (const key of ['greetings', 'phrases']) profile[key] = $(`content-${key}`).value.split('\n').map(line => line.trim()).filter(Boolean);
+  contentData = await api('/api/content', 'PUT', profile);
+  contentDirty = false;
+  renderContentList();
+  $('content-status').textContent = 'Borrador guardado. Activa el evento cuando quieras que Arby lo use.';
+}
+$('content-form').addEventListener('submit', event => {
+  event.preventDefault();
+  guarded($('content-save'), () => contentWork(saveContentDraft));
+});
+$('content-activate').addEventListener('click', () => guarded($('content-activate'), () => contentWork(async () => {
+  if (dirty || configurationDirty) throw new Error('Guarda primero los ajustes pendientes de Sonido, Experiencia o Administración.');
+  await saveContentDraft();
+  await saveAndApply(async () => {
+    contentData = await api('/api/content/activate', 'POST', {id: contentId});
+    renderContentList();
+  });
+})));
+$('content-default').addEventListener('click', () => guarded($('content-default'), () => contentWork(async () => {
+  if (dirty || configurationDirty) throw new Error('Guarda primero los otros ajustes pendientes.');
+  if (contentDirty) throw new Error('Guarda el borrador antes de cambiar el contenido activo.');
+  await saveAndApply(async () => {
+    contentData = await api('/api/content/activate', 'POST', {id: null});
+    renderContentList();
+  });
+})));
+
+function renderBaseContent(data) {
+  baseContentData = data;
+  $('base-content-fields').replaceChildren();
+  $('base-content-upload-target').replaceChildren();
+  for (const field of data.fields) {
+    const details = document.createElement('details');
+    details.className = 'base-content-field';
+    const summary = document.createElement('summary');
+    summary.textContent = field.label;
+    const label = document.createElement('label');
+    label.htmlFor = `base-content-${field.key}`;
+    label.textContent = field.label;
+    const input = document.createElement('textarea');
+    input.id = label.htmlFor;
+    input.rows = field.key === 'knowledge' ? 20 : 8;
+    input.maxLength = field.limit;
+    input.value = data.draft[field.key];
+    details.append(summary, label, input);
+    $('base-content-fields').append(details);
+    $('base-content-upload-target').add(new Option(field.label, field.key));
+  }
+  baseContentDirty = false;
+  $('base-content-status').textContent = data.published
+    ? 'Hay una base publicada. El borrador solo la sustituye cuando pulsas Guardar y aplicar base.'
+    : 'Se usa la base instalada. Puedes editar todos sus apartados y publicarlos desde aquí.';
+}
+$('base-content-form').addEventListener('input', () => {
+  baseContentDirty = true;
+  $('base-content-status').textContent = 'Hay cambios sin guardar en la base.';
+});
+async function saveBaseDraft() {
+  const draft = Object.fromEntries(baseContentData.fields.map(field => [field.key, $(`base-content-${field.key}`).value]));
+  baseContentData = await api('/api/content/base', 'PUT', draft);
+  baseContentDirty = false;
+  $('base-content-status').textContent = 'Borrador base guardado. Arby seguirá usando la versión anterior hasta que lo apliques.';
+}
+$('base-content-form').addEventListener('submit', event => {
+  event.preventDefault();
+  guarded($('base-content-save'), () => contentWork(saveBaseDraft, 'base-content-form'));
+});
+$('base-content-publish').addEventListener('click', () => guarded($('base-content-publish'), () => contentWork(async () => {
+  if (dirty || configurationDirty) throw new Error('Guarda primero los ajustes pendientes de Sonido, Experiencia o Administración.');
+  await saveBaseDraft();
+  await saveAndApply(async () => {
+    baseContentData = await api('/api/content/base', 'POST', {action: 'publish'});
+    $('base-content-status').textContent = 'Base publicada. Arby la cargará al reiniciar; el conocimiento nuevo puede tardar en preparar su búsqueda. Comprueba el estado en Inicio.';
+  });
+}, 'base-content-form')));
+$('base-content-restore').addEventListener('click', () => guarded($('base-content-restore'), () => contentWork(async () => {
+  if (baseContentDirty || dirty || configurationDirty) throw new Error('Guarda los borradores y ajustes pendientes antes de restaurar.');
+  await saveAndApply(async () => {
+    baseContentData = await api('/api/content/base', 'POST', {action: 'restore'});
+    $('base-content-status').textContent = 'Seleccionada la base instalada. Se conserva tu borrador y el perfil de evento seleccionado.';
+  });
+}, 'base-content-form')));
+$('base-content-file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file || !baseContentData) return;
+  const field = baseContentData.fields.find(item => item.key === $('base-content-upload-target').value);
+  try {
+    if (!/\.(txt|md)$/i.test(file.name) || file.size > field.limit * 4) throw new Error('Selecciona un archivo .txt o .md dentro del límite del apartado.');
+    const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+    if (text.includes('\0')) throw new Error('El archivo debe contener texto UTF-8.');
+    if (contentBusy) throw new Error('Espera a que termine la operación actual y vuelve a añadir el archivo.');
+    const input = $(`base-content-${field.key}`);
+    const combined = [input.value.trim(), text.trim()].filter(Boolean).join('\n\n');
+    if (combined.length > field.limit) throw new Error(`El apartado admite hasta ${field.limit} caracteres.`);
+    input.value = combined;
+    input.closest('details').open = true;
+    baseContentDirty = true;
+    $('base-content-status').textContent = `Se añadió ${file.name}. Revisa y guarda el borrador base.`;
+  } catch (error) { notice(error.message, true); }
+  finally { event.target.value = ''; }
 });

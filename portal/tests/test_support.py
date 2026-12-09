@@ -55,6 +55,57 @@ class SupportTests(unittest.TestCase):
     def payload(self):
         return {'ambient': asdict(AmbientSettings('evento')), 'controls': {'mute': True, 'mic_gain_db': 10, 'rate': '+8%'}}
 
+    def test_event_content_requires_login_and_csrf(self):
+        self.assertEqual(self.client.get('/api/content').status_code, 401)
+        self.assertEqual(self.request('/api/content/activate', {'id': None}).status_code, 401)
+        self.login()
+        self.assertEqual(self.client.open('/api/content', method='PUT', json={}).status_code, 403)
+
+    def test_full_base_context_can_be_edited_and_published(self):
+        self.assertEqual(self.client.get('/api/content/base').status_code, 401)
+        self.login()
+        response = self.client.get('/api/content/base')
+        self.assertEqual(response.status_code, 200)
+        draft = response.json()['draft']
+        draft['style'] = 'Una identidad editada desde el portal.'
+        self.assertEqual(self.request('/api/content/base', draft, 'PUT').status_code, 200)
+        self.assertIsNone(self.client.get('/api/content/base').json()['published'])
+        response = self.request('/api/content/base', {'action': 'publish'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['published']['style'], draft['style'])
+        self.assertEqual(self.request('/api/content/base', {'action': 'invalid'}).status_code, 400)
+        response = self.request('/api/content/base', {'action': 'restore'})
+        self.assertIsNone(response.json()['published'])
+        self.assertEqual(response.json()['draft']['style'], draft['style'])
+
+    def test_event_draft_publication_and_runtime_snapshot(self):
+        from tests.test_event_content import profile
+        self.login()
+        self.assertEqual(self.request('/api/content', profile(), 'PUT').status_code, 200)
+        self.assertIsNone(self.client.get('/api/content').json()['active'])
+        response = self.request('/api/content/activate', {'id': 'feria'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['active']['context'], profile()['context'])
+        self.assertEqual(self.request('/api/content', profile(context='Nueva agenda.'), 'PUT').status_code, 200)
+        self.assertEqual(self.client.get('/api/content').json()['active']['context'], profile()['context'])
+        self.assertEqual(self.request('/api/content/activate', {}).status_code, 400)
+        self.assertEqual(self.request('/api/content/activate', {'id': None}).status_code, 200)
+
+    def test_commercial_can_manage_event_content(self):
+        from tests.test_event_content import profile
+        self.database = self.database.parent / 'commercial.sqlite3'
+        app = create_app(self.database, self.password_hash, self.system,
+                         commercial_password_hash=self.password_hash,
+                         environment_path=self.database.parent / '.env')
+        self.client = PortalClient(app)
+        self.csrf = self.client.get('/api/session').json()['csrf']
+        login = self.request('/api/login', {'role': 'comercial', 'password': 'support-test'})
+        self.assertEqual(login.status_code, 200)
+        self.csrf = login.json()['csrf']
+        self.assertEqual(self.client.get('/api/content').status_code, 200)
+        self.assertEqual(self.request('/api/content', profile(), 'PUT').status_code, 200)
+        self.assertEqual(self.request('/api/content/activate', {'id': 'feria'}).status_code, 200)
+
     def test_volume_api_returns_confirmed_level_instead_of_requested_level(self):
         self.login()
         actual = {'name': 'Altavoz USB', 'volume': 29, 'channels': [29, 29],

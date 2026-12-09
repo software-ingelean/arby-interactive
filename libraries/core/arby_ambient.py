@@ -186,10 +186,11 @@ class AmbientAudio:
 class AmbientSequence:
     """Schedule phrases after inactivity and gestures in event mode."""
 
-    def __init__(self, settings: AmbientSettings, *, speak=True, rng=None):
+    def __init__(self, settings: AmbientSettings, *, speak=True, rng=None, phrases=None):
         self.settings = settings
         self._rng = rng if rng is not None else Random()
-        self._phrases = (*EVENT_PHRASES, *(action.text for action in INVITATIONS)) if speak and settings.phrases_enabled else ()
+        catalog = (*EVENT_PHRASES, *(action.text for action in INVITATIONS)) if phrases is None else tuple(phrases)
+        self._phrases = catalog if speak and settings.phrases_enabled else ()
         self._gesture_at = None
         self._phrase_at = None
         self._future = None

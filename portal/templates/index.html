@@ -35,6 +35,7 @@
         <a href="#visits" data-nav="visits"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-visits"/></svg> Visitas</a>
         <a href="#audio" data-nav="audio"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-sound"/></svg> Sonido</a>
         <a href="#experience" data-nav="experience"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-spark"/></svg> Experiencia</a>
+        <a href="#content" data-nav="content"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-spark"/></svg> Contexto y frases</a>
         <a href="#tests" data-nav="tests"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-play"/></svg> Probar Arby</a>
         <a href="#network" data-nav="network"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-wifi"/></svg> Conexión</a>
         <a href="#system" data-nav="system"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-power"/></svg> Encender y apagar</a>
@@ -112,6 +113,46 @@
         </section>
       </form>
       <div id="savebar" class="savebar" hidden><div><strong id="save-title">Configuración de Arby</strong><p id="pending">Sin cambios pendientes.</p></div><div class="actions"><button id="apply" type="submit" form="settings-form">Guardar y aplicar</button></div></div>
+
+      <section data-view="content" id="view-content" hidden>
+        <p id="content-active" class="callout" role="status">Consultando el contenido activo…</p>
+        <details class="panel base-content-panel">
+          <summary>Contexto base compartido · identidad, instrucciones y conocimiento</summary>
+          <p>Edita aquí el contenido común de Arby. Los perfiles de evento añaden su orientación y contexto a esta base.</p>
+          <form id="base-content-form">
+            <div id="base-content-fields"></div>
+            <label for="base-content-upload-target">Apartado al que añadir un documento</label><select id="base-content-upload-target"></select>
+            <label for="base-content-file">Añadir texto (.txt o .md)</label><input id="base-content-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+            <p class="hint">En conocimiento, conserva un Bloque A de instrucciones y un Bloque B de fichas. Las fichas de trabajadores se usan en oficina. Publicar conocimiento nuevo reconstruye su búsqueda durante el arranque y puede tardar.</p>
+            <div class="actions content-actions"><button id="base-content-save" type="submit" class="secondary">Guardar borrador base</button><button id="base-content-publish" type="button">Guardar y aplicar base</button><button id="base-content-restore" type="button" class="quiet">Restaurar base instalada</button></div>
+            <p id="base-content-status" class="hint" role="status">Consultando la base…</p>
+          </form>
+          <p class="hint">El formato de respuesta que controla la voz, las expresiones y las luces lo mantiene la aplicación.</p>
+        </details>
+        <div class="section-title"><div><label for="content-profile">Evento</label><select id="content-profile"></select></div><button id="content-new" class="secondary" type="button">Nuevo evento</button></div>
+        <form id="content-form">
+          <div class="two-columns">
+            <article class="panel">
+              <h2>Contexto del evento</h2>
+              <label for="content-name">Nombre</label><input id="content-name" maxlength="100" required placeholder="Ej. Feria de emprendimiento">
+              <label for="content-instructions">Cómo debe acompañar Arby</label><textarea id="content-instructions" rows="4" maxlength="4000" placeholder="Qué debe destacar, tono de la conversación y cuándo remitir al equipo."></textarea>
+              <label for="content-context">Información que puede compartir</label><textarea id="content-context" rows="12" maxlength="24000" required placeholder="Descripción del evento, agenda, marcas, productos, preguntas frecuentes y contactos públicos."></textarea>
+              <p class="hint">Hasta 24 000 caracteres. Esta información acompaña las respuestas. Para cambiar el contenido compartido, abre Contexto base.</p>
+              <label for="content-file">Añadir un documento de texto</label><input id="content-file" type="file" accept=".txt,.md,text/plain,text/markdown"><p class="hint">El texto se añade al contexto para que puedas revisarlo antes de guardar. Para PDF o Word, copia aquí el texto que quieras compartir.</p>
+            </article>
+            <article class="panel">
+              <h2>Qué dice Arby</h2>
+              <label for="content-greetings">Saludos de bienvenida</label><textarea id="content-greetings" rows="7" required placeholder="¡Hola! Soy Arby. Bienvenido al evento."></textarea>
+              <p class="hint">Un saludo por línea. Se usan al comenzar una visita cuando está habilitado el saludo por voz.</p>
+              <label for="content-phrases">Frases cuando está libre</label><textarea id="content-phrases" rows="10" placeholder="¿Quieres conocer las actividades de hoy?"></textarea>
+              <p class="hint">Una frase por línea; hasta 50 por grupo, de máximo 500 caracteres cada una. Deja este grupo vacío para no usar frases periódicas en el perfil.</p>
+              <a class="text-link" href="#experience">Ajustar modo e intervalos en Experiencia</a>
+            </article>
+          </div>
+          <div class="actions content-actions"><button id="content-save" type="submit" class="secondary">Guardar borrador</button><button id="content-activate" type="button">Guardar y activar evento</button><button id="content-default" type="button" class="quiet">Usar solo la base</button></div>
+          <p id="content-status" class="hint" role="status">Guardar un borrador no cambia lo que dice Arby. Activar reinicia Arby para aplicar el perfil.</p>
+        </form>
+      </section>
 
       <section data-view="tests" id="view-tests" hidden>
         <details class="callout help-details"><summary>Cómo funcionan las pruebas</summary><p>Las demostraciones esperan que Arby esté libre. Si alguien empieza a interactuar, se interrumpen para atenderle. Confirma siempre el resultado escuchando o mirando el equipo.</p></details>

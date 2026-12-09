@@ -678,3 +678,71 @@ esa salida, incluido el audio de otras aplicaciones que la usen. Al iniciar Arby
 restaura el nivel guardado y se evita atenuar el audio dos veces. Si no hay mezclador
 accesible, Arby conserva el volumen de reproducción por software; el ajuste inmediato
 del portal informa del error. 0 % silencia la salida.
+
+## Contexto y frases por evento
+
+En **Contexto y frases**, Admin y Comercial pueden crear perfiles con un nombre,
+orientación para Arby, contexto público, saludos de bienvenida y frases periódicas.
+La lista incluye un borrador inicial de Toco Madera. **Nuevo evento** permite preparar
+otro sin perder los anteriores.
+
+Puedes escribir o ampliar el contexto y añadir archivos UTF-8 `.txt` o `.md`.
+El texto se añade al editor para revisarlo antes de guardar; el contexto combinado
+admite hasta 24 000 caracteres. Para PDF y Word, copia el texto al editor.
+Los saludos y frases se escriben uno por línea: hasta 50 por grupo y 500 caracteres
+por frase. Se necesita al menos un saludo; dejar las frases periódicas vacías las
+suprime para ese perfil. Los intervalos y la opción de hablar periódicamente siguen
+en **Experiencia**. Los saludos se usan cuando está habilitada la bienvenida de voz
+por modo evento o sensor de proximidad. Las reacciones táctiles conservan sus frases.
+
+**Guardar borrador** conserva el perfil sin modificar el contenido que Arby usa.
+**Guardar y activar evento** publica una copia y reinicia Arby; si está conversando,
+el portal pide confirmar la interrupción. Editar después ese borrador no altera la
+copia publicada hasta volver a activarla. La selección no cambia el modo oficina/evento.
+**Volver al contenido instalado** restaura el comportamiento original y conserva
+los borradores. El indicador distingue el perfil seleccionado del confirmado por
+el proceso de Arby. Si falla el reinicio, la publicación queda pendiente y se puede
+reintentar con el mismo botón.
+
+El contexto del perfil se incorpora completo como referencia para las respuestas,
+sin modificar el Markdown base ni reconstruir FAISS. En modo evento, un perfil
+publicado sustituye las instrucciones y documentos específicos de Toco Madera;
+el conocimiento público general de Arby sigue disponible. Los perfiles y la copia
+publicada se guardan en `support_content`, dentro de la base SQLite compartida;
+solo publicar o restaurar cambia la revisión de configuración. Las frases nuevas
+se sintetizan con la voz configurada si no tienen una grabación local disponible.
+
+### Editar también el contexto base
+
+En **Contexto y frases → Contexto base compartido** se pueden editar todos los
+textos de contexto que antes estaban fijados en archivos o en el código:
+identidad y comportamiento de oficina, forma de conversar, instrucciones de evento
+con y sin perfil, aclaraciones, conocimiento completo, ficha del lugar y carta.
+Los apartados empiezan con su texto instalado, no con campos vacíos. Cada etiqueta
+indica en qué modo se utiliza. El formato JSON de respuesta, la paleta y la
+coordinación de voz y expresiones siguen siendo responsabilidad de la aplicación.
+
+**Guardar borrador base** no altera lo publicado. **Guardar y aplicar base** publica
+una copia y reinicia Arby. **Restaurar base instalada** despublica la personalización
+sin borrar el borrador ni cambiar el perfil de evento seleccionado. **Usar solo la
+base** desactiva el perfil de evento y conserva la base compartida publicada.
+
+El editor de conocimiento admite hasta 200 000 caracteres y mantiene el formato
+original con exactamente un bloque A seguido de un bloque B. Se validan los bloques
+y las fichas antes de guardar. También se pueden añadir documentos `.txt` o `.md`
+a cualquier apartado. Para modificar o eliminar contenido, edita directamente el texto.
+Las fichas con identificador de trabajador se reservan a oficina; las demás fichas
+de la base publicada están disponibles como referencias en evento.
+
+Al arrancar, el conocimiento publicado se carga en lugar del documento instalado.
+Si cambió, se genera y reutiliza un índice FAISS en `config/knowledge/<sha256>/`.
+La primera preparación puede tardar; ocurre en Arby, sin bloquear una petición del
+portal. Los archivos originales se conservan para restaurar. La base personalizada
+se guarda en `support_base_content` de SQLite, con borrador y publicación separados.
+
+Los textos iniciales de identidad, conversación y evento están en
+`libraries/bot/content_defaults.json`. Son datos de inicio y restauración que el
+portal muestra en sus editores; ya no son constantes de contexto en `arby_bot.py`.
+Cuando hay una base completa publicada, el bot usa esa copia sin leer estos valores
+iniciales. En el bot queda el contrato técnico de salida para segmentos, emociones
+y colores.

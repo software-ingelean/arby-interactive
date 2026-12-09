@@ -10,7 +10,7 @@ from libraries.core.arby_config import PROXIMITY_ENTER_SECONDS, PROXIMITY_EXIT_S
 
 
 class MicrophoneInput:
-    def __init__(self, runtime, config, stop, input_done, *, event_mode=False):
+    def __init__(self, runtime, config, stop, input_done, *, event_mode=False, greetings=None):
         # Optional audio dependencies are only imported in voice mode.
         from libraries.voice_input.arby_google_vad_iir import ArbyPipeline
         self.runtime = runtime
@@ -26,6 +26,7 @@ class MicrophoneInput:
         self.sensor_peer = None
         self.closing = False
         self.event_mode = event_mode
+        self.greeting_catalog = tuple(greetings) if greetings else None
         self._greetings = []
         self._last_greeting = None
         self._repeat_index = 0
@@ -54,7 +55,7 @@ class MicrophoneInput:
             self.runtime.visit_event('start')
         if self.proximity_sensor or self.event_mode:
             if not self._greetings:
-                self._greetings = list(EVENT_GREETINGS if self.event_mode else PROXIMITY_GREETINGS)
+                self._greetings = list(self.greeting_catalog or (EVENT_GREETINGS if self.event_mode else PROXIMITY_GREETINGS))
                 random.shuffle(self._greetings)
                 if self._greetings[-1] == self._last_greeting:
                     self._greetings[-1], self._greetings[0] = self._greetings[0], self._greetings[-1]

@@ -209,6 +209,68 @@ class BotContractTests(unittest.TestCase):
         self.assertEqual(self.bot.respond(" "), {"segments": [], "response": ""})
         self.client.models.generate_content.assert_not_called()
 
+    def test_active_event_profile_replaces_installed_venue_in_model_context(self):
+        from tests.test_event_content import profile
+        bot = self.module.ArbyBot(knowledge=self.knowledge, client=self.client,
+                                  config=self.module.BotConfig(event_mode=True), event_profile=profile())
+        self.addCleanup(bot.close)
+        with patch.dict(sys.modules, self.sdk_stub()):
+            bot.respond('¿Qué actividades hay hoy?')
+        instructions = self.client.models.generate_content.call_args.kwargs['config'].system_instruction
+        self.assertIn('Feria de emprendimiento', instructions)
+        self.assertIn('El taller de huerta empieza a las 10.', instructions)
+        self.assertIn('Destaca los talleres.', instructions)
+        self.assertNotIn('Toco Madera', instructions)
+
+    def test_without_profile_event_keeps_installed_venue(self):
+        bot = self.module.ArbyBot(knowledge=self.knowledge, client=self.client,
+                                  config=self.module.BotConfig(event_mode=True))
+        self.addCleanup(bot.close)
+        with patch.dict(sys.modules, self.sdk_stub()):
+            bot.respond('¿Qué actividades hay hoy?')
+        instructions = self.client.models.generate_content.call_args.kwargs['config'].system_instruction
+        self.assertIn('Toco Madera', instructions)
+
+    def test_published_base_replaces_office_instructions_but_keeps_output_protocol(self):
+        base = {'style': 'Identidad personalizada.', 'conversation_style': 'Conversación personalizada.',
+                'clarification': 'Pide aclarar la pregunta.'}
+        bot = self.module.ArbyBot(knowledge=self.knowledge, client=self.client, base_content=base)
+        self.addCleanup(bot.close)
+        with patch.dict(sys.modules, self.sdk_stub()):
+            bot.respond('Hola')
+        instructions = self.client.models.generate_content.call_args.kwargs['config'].system_instruction
+        self.assertIn('Identidad personalizada.', instructions)
+        self.assertIn('Conversación personalizada.', instructions)
+        self.assertIn('Pide aclarar la pregunta.', instructions)
+        self.assertNotIn('no un vendedor', instructions)
+        self.assertIn('matrix_state', instructions)
+
+    def test_complete_published_base_does_not_read_installed_context_seeds(self):
+        from libraries.core.arby_content import default_base
+        base = default_base()
+        base['style'] = 'Identidad publicada exclusivamente desde el portal.'
+        with patch('libraries.core.arby_content.default_base', side_effect=AssertionError('Seed should not be loaded')):
+            bot = self.module.ArbyBot(knowledge=self.knowledge, client=self.client, base_content=base)
+            self.addCleanup(bot.close)
+            with patch.dict(sys.modules, self.sdk_stub()):
+                bot.respond('Hola')
+        instructions = self.client.models.generate_content.call_args.kwargs['config'].system_instruction
+        self.assertIn(base['style'], instructions)
+        self.assertNotIn('no un vendedor', instructions)
+
+    def test_published_base_replaces_event_instructions_and_venue_documents(self):
+        base = {'event_style': 'Anfitrión del colegio.', 'venue': 'Colegio Los Árboles.',
+                'menu': 'Productos de la feria escolar.'}
+        bot = self.module.ArbyBot(knowledge=self.knowledge, client=self.client, base_content=base,
+                                  config=self.module.BotConfig(event_mode=True))
+        self.addCleanup(bot.close)
+        with patch.dict(sys.modules, self.sdk_stub()):
+            bot.respond('Hola')
+        instructions = self.client.models.generate_content.call_args.kwargs['config'].system_instruction
+        self.assertIn('Anfitrión del colegio.', instructions)
+        self.assertIn('Colegio Los Árboles.', instructions)
+        self.assertNotIn('Toco Madera', instructions)
+
 
 class RecoveryRecordingTests(unittest.IsolatedAsyncioTestCase):
     async def test_error_prompts_use_local_recordings_without_synthesis(self):

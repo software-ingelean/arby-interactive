@@ -11,6 +11,7 @@ import threading
 import time
 
 from libraries.audio.arby_devices import load_selection, apply_selection, set_output_volume
+from libraries.core.arby_content import load_content, load_base_content
 from libraries.core.arby_support import SupportBridge, load_overrides, CONTROLS
 from dataclasses import asdict
 from libraries.core.arby_logging import configure_logging
@@ -36,6 +37,8 @@ def load_config():
     config = parse_config(load_overrides(), {})
     config.audio_selection = load_selection()
     config.audio_active = apply_selection(config, config.audio_selection)
+    config.event_profile = load_content()['active']
+    config.base_content = load_base_content()['published']
     config.player_volume = config.playback_volume
     if config.audio_selection['output'] is not None and not config.mute:
         try:
@@ -132,6 +135,7 @@ def main():
             support.snapshot['effective'] = {
                 'ambient': asdict(ambient_settings),
                 'audio': args.audio_selection,
+                'event_profile': {key: args.event_profile[key] for key in ('id', 'name')} if args.event_profile else None,
                 'proximity_sensor': args.proximity_sensor,
                 'configuration_revision': applied_revision,
                 'controls': {key: (getattr(args, key) if key != 'rate' else args.rate or '+12%') for key in CONTROLS},
@@ -147,7 +151,8 @@ def main():
                 'strip': {'state': 'disabled' if not args.strip else 'unknown', 'detail': 'Simulada.' if not args.strip else 'Pendiente de inicializar.'},
             }
             event_mode = ambient_settings.mode == "evento"
-            ambient = AmbientSequence(ambient_settings, speak=not args.mute)
+            ambient = AmbientSequence(ambient_settings, speak=not args.mute,
+                                      phrases=args.event_profile['phrases'] if args.event_profile else None)
             support.debug.event("inicio", "Modo seleccionado", mode=ambient_settings.mode)
             touch = None
             if args.trill:
@@ -192,7 +197,7 @@ def main():
                     raise ValueError("Configura GEMINI_API_KEY en Administración del portal antes de ejecutar.")
                 from libraries.bot.arby_bot import ArbyBot, BotConfig, EMOTION_COLORS
                 support.checkpoint("Inicializando ArbyBot", "run_arby.py · main → ArbyBot")
-                bot = ArbyBot(config=BotConfig(
+                bot = ArbyBot(event_profile=args.event_profile, base_content=args.base_content, config=BotConfig(
                     model=args.model or BotConfig().model,
                     timeout_seconds=args.bot_timeout,
                     event_mode=event_mode,
@@ -238,7 +243,8 @@ def main():
             microphone = None
             if args.input_mode == "voice" and args.microphone_enabled:
                 from libraries.voice_input.arby_microphone import MicrophoneInput
-                microphone = MicrophoneInput(runtime, args.microphone, stop, input_done, event_mode=event_mode)
+                microphone = MicrophoneInput(runtime, args.microphone, stop, input_done, event_mode=event_mode,
+                                             greetings=args.event_profile['greetings'] if args.event_profile else None)
                 stack.callback(microphone.close)
                 microphone.start()
             elif args.input_mode == "text":

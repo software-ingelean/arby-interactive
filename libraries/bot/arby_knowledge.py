@@ -25,8 +25,14 @@ def source_hash(path: Path) -> str:
 
 def parse_context(path: Path) -> tuple[str, list[dict], list[dict]]:
     text = path.read_text(encoding="utf-8-sig")
+    return parse_context_text(text)
+
+
+def parse_context_text(text: str) -> tuple[str, list[dict], list[dict]]:
     if text.count(A_MARKER) != 1 or text.count(B_MARKER) != 1:
         raise ValueError("El contexto necesita exactamente un bloque A y un bloque B.")
+    if text.index(A_MARKER) > text.index(B_MARKER):
+        raise ValueError('El bloque A debe aparecer antes del bloque B.')
     _, tail = text.split(A_MARKER, 1)
     instructions, knowledge = tail.split(B_MARKER, 1)
     workers = []
@@ -76,6 +82,26 @@ def parse_context(path: Path) -> tuple[str, list[dict], list[dict]]:
     if not sections:
         raise ValueError("El bloque B está vacío.")
     return instructions.strip(), sections, workers
+
+
+def knowledge_from_portal(text, cache_root):
+    """Build an immutable generation for published knowledge, preserving repo sources."""
+    base = Path(__file__).resolve().parent
+    if text == (base / 'contexto_arby.md').read_text(encoding='utf-8'):
+        return KnowledgeStore(base / 'contexto_arby.md', base / 'faiss_index')
+    digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+    directory = Path(cache_root) / digest
+    directory.mkdir(parents=True, exist_ok=True)
+    source = directory / 'context.md'
+    if not source.exists():
+        temporary = directory / f'{uuid.uuid4().hex}.tmp'
+        temporary.write_text(text, encoding='utf-8')
+        temporary.replace(source)
+    encoder = None
+    if not (directory / 'manifest.json').exists():
+        encoder = CpuEncoder()
+        build_index(source, directory, encoder=encoder)
+    return KnowledgeStore(source, directory, encoder=encoder)
 
 
 class CpuEncoder:

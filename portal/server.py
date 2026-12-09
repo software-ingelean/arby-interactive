@@ -65,7 +65,7 @@ def configure_django():
             SESSION_SAVE_EVERY_REQUEST=True, CSRF_USE_SESSIONS=True,
             CSRF_HEADER_NAME='HTTP_X_CSRF_TOKEN',
             CSRF_FAILURE_VIEW='portal.server.csrf_failure',
-            DATA_UPLOAD_MAX_MEMORY_SIZE=32768,
+            DATA_UPLOAD_MAX_MEMORY_SIZE=3 * 1024 * 1024,
             CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
                                 'OPTIONS': {'MAX_ENTRIES': 4096}}},
             TEMPLATES=[{'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -161,7 +161,7 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
                         return JsonResponse({'error': 'Introduce la clave de soporte.'}, status=401)
                     if role == 'comercial':
                         allowed = url in ('/api/status', '/api/logout', '/api/visits', '/api/visits/export.csv',
-                                          '/api/settings', '/api/audio/volume', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
+                                          '/api/settings', '/api/content', '/api/content/base', '/api/content/activate', '/api/audio/volume', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
                                           '/api/network', '/api/network/connect', '/api/bluetooth',
                                           '/api/bluetooth/<str:operation>')
                         if not allowed:
@@ -184,7 +184,13 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     def body(request):
         if request.content_type != 'application/json':
             raise ValueError('Se esperaba contenido JSON.')
+        limit = (3 * 1024 * 1024 if request.path == '/api/content/base' else
+                 512 * 1024 if request.path == '/api/content' else 32768)
+        if int(request.META.get('CONTENT_LENGTH') or 0) > limit:
+            raise ValueError('El contenido supera el tamaño permitido para este apartado.')
         try:
+            if len(request.body) > limit:
+                raise ValueError('Contenido demasiado grande.')
             value = json.loads(request.body)
         except (ValueError, UnicodeDecodeError):
             raise ValueError('JSON inválido.') from None
@@ -313,6 +319,36 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     @route('/api/audio/devices', ['GET'])
     def audio_devices(request):
         return jsonify(inventory(load_selection(database)))
+
+    @route('/api/content', ['GET', 'PUT'])
+    def event_content(request):
+        from libraries.core.arby_content import load_content, update_content
+        if request.method == 'GET':
+            return jsonify(load_content(database))
+        return jsonify(update_content(body(request), database=database))
+
+    @route('/api/content/activate', ['POST'])
+    def activate_content(request):
+        from libraries.core.arby_content import update_content
+        data = body(request)
+        if 'id' not in data or (data['id'] is not None and not isinstance(data['id'], str)):
+            raise ValueError('Selecciona el evento que quieres activar.')
+        return jsonify(update_content(activate=True, profile_id=data['id'], database=database))
+
+    @route('/api/content/base', ['GET', 'PUT', 'POST'])
+    def base_content(request):
+        from libraries.core.arby_content import BASE_FIELDS, load_base_content, update_base_content
+        if request.method == 'GET':
+            result = load_base_content(database)
+        elif request.method == 'PUT':
+            result = update_base_content(body(request), database=database)
+        else:
+            action = body(request).get('action')
+            if action not in ('publish', 'restore'):
+                raise ValueError('Selecciona publicar o restaurar el contexto base.')
+            result = update_base_content(action=action, database=database)
+        return jsonify(**result, fields=[{'key': key, 'label': label, 'limit': limit}
+                                         for key, (label, limit) in BASE_FIELDS.items()])
 
     @route('/api/audio/volume', ['GET', 'POST', 'PUT'])
     def audio_volume(request):

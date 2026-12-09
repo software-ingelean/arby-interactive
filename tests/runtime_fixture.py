@@ -8,6 +8,7 @@ import run_arby
 from libraries.core import arby_touch
 from libraries.audio.arby_devices import apply_selection, load_selection
 from libraries.core.arby_ambient import load_ambient_settings
+from libraries.core.arby_content import load_content, load_base_content
 from libraries.core.arby_support import (
     SupportBridge, initialize, load_overrides,
 )
@@ -24,6 +25,8 @@ def isolate_runtime(test_case, database=None):
         'load_overrides': partial(load_overrides, database=database),
         'load_selection': partial(load_selection, database=database),
         'load_ambient_settings': partial(load_ambient_settings, database=database),
+        'load_content': partial(load_content, database=database),
+        'load_base_content': partial(load_base_content, database=database),
         'SupportBridge': partial(SupportBridge, database=database),
         'apply_selection': partial(apply_selection, devices=[]),
     }
