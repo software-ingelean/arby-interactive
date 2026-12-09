@@ -1060,6 +1060,26 @@ $('users-form').addEventListener('submit', async event => {
 
 let contentLoaded = false, contentDirty = false, contentData = null, contentId = null, contentBusy = false;
 let baseContentData = null, baseContentDirty = false;
+let selectedBaseField = 'knowledge';
+function selectContentScope(scope) {
+  for (const name of ['base', 'event']) {
+    $(`content-${name}-panel`).hidden = name !== scope;
+    $(`content-scope-${name}`).setAttribute('aria-pressed', String(name === scope));
+  }
+}
+$('content-scope-base').addEventListener('click', () => selectContentScope('base'));
+$('content-scope-event').addEventListener('click', () => selectContentScope('event'));
+function selectBaseField(key) {
+  selectedBaseField = key;
+  document.querySelectorAll('[data-base-field]').forEach(node => {
+    node.hidden = node.dataset.baseField !== key;
+  });
+  $('base-content-nav').querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.field === key));
+  });
+  $('base-content-upload-target').value = key;
+}
+$('base-content-upload-target').addEventListener('change', event => selectBaseField(event.target.value));
 async function contentWork(action, formId = 'content-form') {
   if (contentBusy || !contentLoaded) return;
   if (!$(formId).reportValidity()) return;
@@ -1174,26 +1194,57 @@ function renderBaseContent(data) {
   baseContentData = data;
   $('base-content-fields').replaceChildren();
   $('base-content-upload-target').replaceChildren();
-  for (const field of data.fields) {
-    const details = document.createElement('details');
+  $('base-content-nav').replaceChildren();
+  const guidance = {
+    knowledge: ['Conocimiento', 'Los datos que Arby consulta para responder: historia, organización, personas y temas. Conserva los encabezados de Bloque A y Bloque B.'],
+    style: ['Identidad y comportamiento', 'Quién es Arby y cómo acompaña las conversaciones en modo oficina.'],
+    conversation_style: ['Forma de conversar', 'Tono, longitud y estilo de las respuestas en modo oficina.'],
+    clarification: ['Cuando no entiende', 'Cómo debe pedir una aclaración si la pregunta no está clara.'],
+    profile_event_style: ['Reglas de los eventos', 'Instrucciones comunes cuando hay un perfil de evento activo.'],
+    event_style: ['Evento sin perfil', 'Comportamiento en modo evento cuando no has activado un perfil.'],
+    venue: ['Lugar y organización', 'Información del lugar utilizada en modo evento cuando no hay un perfil activo.'],
+    menu: ['Carta y productos', 'Productos y servicios utilizados en modo evento cuando no hay un perfil activo.'],
+  };
+  const fields = [...data.fields].sort((a, b) => Object.keys(guidance).indexOf(a.key) - Object.keys(guidance).indexOf(b.key));
+  for (const field of fields) {
+    const [title, description] = guidance[field.key] || [field.label, ''];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = title;
+    button.dataset.field = field.key;
+    button.setAttribute('aria-controls', `base-editor-${field.key}`);
+    button.addEventListener('click', () => selectBaseField(field.key));
+    $('base-content-nav').append(button);
+    const details = document.createElement('div');
+    details.id = `base-editor-${field.key}`;
+    details.dataset.baseField = field.key;
     details.className = 'base-content-field';
-    const summary = document.createElement('summary');
-    summary.textContent = field.label;
+    const summary = document.createElement('h3');
+    summary.textContent = title;
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = description;
     const label = document.createElement('label');
     label.htmlFor = `base-content-${field.key}`;
-    label.textContent = field.label;
+    label.textContent = 'Contenido del borrador';
     const input = document.createElement('textarea');
     input.id = label.htmlFor;
-    input.rows = field.key === 'knowledge' ? 20 : 8;
+    input.rows = 16;
     input.maxLength = field.limit;
     input.value = data.draft[field.key];
-    details.append(summary, label, input);
+    const count = document.createElement('p');
+    count.className = 'hint content-character-count';
+    const updateCount = () => { count.textContent = `${input.value.length.toLocaleString('es-CO')} / ${field.limit.toLocaleString('es-CO')} caracteres`; };
+    input.addEventListener('input', updateCount);
+    updateCount();
+    details.append(summary, hint, label, input, count);
     $('base-content-fields').append(details);
     $('base-content-upload-target').add(new Option(field.label, field.key));
   }
+  selectBaseField(data.fields.some(field => field.key === selectedBaseField) ? selectedBaseField : data.fields[0].key);
   baseContentDirty = false;
   $('base-content-status').textContent = data.published
-    ? 'Hay una base publicada. El borrador solo la sustituye cuando pulsas Guardar y aplicar base.'
+    ? 'Hay una base publicada. El borrador solo la sustituye cuando pulsas Aplicar cambios.'
     : 'Se usa la base instalada. Puedes editar todos sus apartados y publicarlos desde aquí.';
 }
 $('base-content-form').addEventListener('input', () => {
@@ -1238,7 +1289,8 @@ $('base-content-file').addEventListener('change', async event => {
     const combined = [input.value.trim(), text.trim()].filter(Boolean).join('\n\n');
     if (combined.length > field.limit) throw new Error(`El apartado admite hasta ${field.limit} caracteres.`);
     input.value = combined;
-    input.closest('details').open = true;
+    selectBaseField(field.key);
+    input.dispatchEvent(new Event('input', {bubbles: true}));
     baseContentDirty = true;
     $('base-content-status').textContent = `Se añadió ${file.name}. Revisa y guarda el borrador base.`;
   } catch (error) { notice(error.message, true); }

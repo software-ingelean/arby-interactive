@@ -116,20 +116,27 @@
 
       <section data-view="content" id="view-content" hidden>
         <p id="content-active" class="callout" role="status">Consultando el contenido activo…</p>
-        <details class="panel base-content-panel">
-          <summary>Contexto base compartido · identidad, instrucciones y conocimiento</summary>
-          <p>Edita aquí el contenido común de Arby. Los perfiles de evento añaden su orientación y contexto a esta base.</p>
+        <div class="content-scopes" aria-label="Qué contenido quieres editar">
+          <button id="content-scope-base" class="content-scope" type="button" aria-pressed="true" aria-controls="content-base-panel"><strong>Base de Arby</strong><span>Su identidad, instrucciones y conocimiento general</span></button>
+          <button id="content-scope-event" class="content-scope" type="button" aria-pressed="false" aria-controls="content-event-panel"><strong>Perfiles de evento</strong><span>Contexto y frases para cada ocasión</span></button>
+        </div>
+        <div id="content-base-panel">
+          <div class="content-section-heading"><h2>Base de Arby</h2><p>Elige un apartado para editar su contenido. Guardar conserva el borrador; aplicar reinicia Arby con los cambios.</p></div>
           <form id="base-content-form">
-            <div id="base-content-fields"></div>
+            <div class="base-editor-layout"><nav id="base-content-nav" class="base-editor-nav" aria-label="Apartados de la base"></nav><article class="panel base-editor-panel"><div id="base-content-fields"></div></article></div>
+            <details class="content-import panel"><summary>Añadir un documento al borrador</summary>
             <label for="base-content-upload-target">Apartado al que añadir un documento</label><select id="base-content-upload-target"></select>
             <label for="base-content-file">Añadir texto (.txt o .md)</label><input id="base-content-file" type="file" accept=".txt,.md,text/plain,text/markdown">
             <p class="hint">En conocimiento, conserva un Bloque A de instrucciones y un Bloque B de fichas. Las fichas de trabajadores se usan en oficina. Publicar conocimiento nuevo reconstruye su búsqueda durante el arranque y puede tardar.</p>
-            <div class="actions content-actions"><button id="base-content-save" type="submit" class="secondary">Guardar borrador base</button><button id="base-content-publish" type="button">Guardar y aplicar base</button><button id="base-content-restore" type="button" class="quiet">Restaurar base instalada</button></div>
-            <p id="base-content-status" class="hint" role="status">Consultando la base…</p>
+            </details>
+            <div class="content-actionbar"><div><p id="base-content-status" class="hint" role="status">Consultando la base…</p></div><div class="actions"><button id="base-content-save" type="submit" class="secondary">Guardar borrador</button><button id="base-content-publish" type="button">Aplicar cambios</button></div></div>
+            <details class="content-reset"><summary>Restaurar la base original</summary><p class="hint">Vuelve al contenido instalado. Tu borrador y los perfiles de evento se conservan.</p><button id="base-content-restore" type="button" class="secondary">Restaurar base instalada</button></details>
           </form>
           <p class="hint">El formato de respuesta que controla la voz, las expresiones y las luces lo mantiene la aplicación.</p>
-        </details>
-        <div class="section-title"><div><label for="content-profile">Evento</label><select id="content-profile"></select></div><button id="content-new" class="secondary" type="button">Nuevo evento</button></div>
+        </div>
+        <div id="content-event-panel" hidden>
+        <div class="content-section-heading"><h2>Perfiles de evento</h2><p>Selecciona un evento o crea uno nuevo. Sus datos y frases se usan junto con la base de Arby cuando lo activas.</p></div>
+        <div class="section-title"><div><label for="content-profile">Evento que estás editando</label><select id="content-profile"></select></div><button id="content-new" class="secondary" type="button">Nuevo evento</button></div>
         <form id="content-form">
           <div class="two-columns">
             <article class="panel">
@@ -138,7 +145,7 @@
               <label for="content-instructions">Cómo debe acompañar Arby</label><textarea id="content-instructions" rows="4" maxlength="4000" placeholder="Qué debe destacar, tono de la conversación y cuándo remitir al equipo."></textarea>
               <label for="content-context">Información que puede compartir</label><textarea id="content-context" rows="12" maxlength="24000" required placeholder="Descripción del evento, agenda, marcas, productos, preguntas frecuentes y contactos públicos."></textarea>
               <p class="hint">Hasta 24 000 caracteres. Esta información acompaña las respuestas. Para cambiar el contenido compartido, abre Contexto base.</p>
-              <label for="content-file">Añadir un documento de texto</label><input id="content-file" type="file" accept=".txt,.md,text/plain,text/markdown"><p class="hint">El texto se añade al contexto para que puedas revisarlo antes de guardar. Para PDF o Word, copia aquí el texto que quieras compartir.</p>
+              <details class="content-import"><summary>Añadir un documento al contexto</summary><label for="content-file">Documento de texto</label><input id="content-file" type="file" accept=".txt,.md,text/plain,text/markdown"><p class="hint">El texto se añade al contexto para que puedas revisarlo antes de guardar. Para PDF o Word, copia aquí el texto que quieras compartir.</p></details>
             </article>
             <article class="panel">
               <h2>Qué dice Arby</h2>
@@ -149,9 +156,10 @@
               <a class="text-link" href="#experience">Ajustar modo e intervalos en Experiencia</a>
             </article>
           </div>
-          <div class="actions content-actions"><button id="content-save" type="submit" class="secondary">Guardar borrador</button><button id="content-activate" type="button">Guardar y activar evento</button><button id="content-default" type="button" class="quiet">Usar solo la base</button></div>
-          <p id="content-status" class="hint" role="status">Guardar un borrador no cambia lo que dice Arby. Activar reinicia Arby para aplicar el perfil.</p>
+          <div class="content-actionbar"><div><p id="content-status" class="hint" role="status">Guarda un borrador o activa el evento para que Arby lo use.</p></div><div class="actions"><button id="content-save" type="submit" class="secondary">Guardar borrador</button><button id="content-activate" type="button">Activar evento</button></div></div>
+          <details class="content-reset"><summary>Dejar de usar un perfil de evento</summary><p class="hint">Arby usará únicamente la base compartida. Los perfiles guardados se conservan.</p><button id="content-default" type="button" class="secondary">Usar solo la base</button></details>
         </form>
+        </div>
       </section>
 
       <section data-view="tests" id="view-tests" hidden>

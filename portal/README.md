@@ -696,7 +696,7 @@ en **Experiencia**. Los saludos se usan cuando está habilitada la bienvenida de
 por modo evento o sensor de proximidad. Las reacciones táctiles conservan sus frases.
 
 **Guardar borrador** conserva el perfil sin modificar el contenido que Arby usa.
-**Guardar y activar evento** publica una copia y reinicia Arby; si está conversando,
+**Activar evento** publica una copia y reinicia Arby; si está conversando,
 el portal pide confirmar la interrupción. Editar después ese borrador no altera la
 copia publicada hasta volver a activarla. La selección no cambia el modo oficina/evento.
 **Volver al contenido instalado** restaura el comportamiento original y conserva
@@ -722,7 +722,7 @@ Los apartados empiezan con su texto instalado, no con campos vacíos. Cada etiqu
 indica en qué modo se utiliza. El formato JSON de respuesta, la paleta y la
 coordinación de voz y expresiones siguen siendo responsabilidad de la aplicación.
 
-**Guardar borrador base** no altera lo publicado. **Guardar y aplicar base** publica
+**Guardar borrador base** no altera lo publicado. **Aplicar cambios** publica
 una copia y reinicia Arby. **Restaurar base instalada** despublica la personalización
 sin borrar el borrador ni cambiar el perfil de evento seleccionado. **Usar solo la
 base** desactiva el perfil de evento y conserva la base compartida publicada.
@@ -746,3 +746,9 @@ portal muestra en sus editores; ya no son constantes de contexto en `arby_bot.py
 Cuando hay una base completa publicada, el bot usa esa copia sin leer estos valores
 iniciales. En el bot queda el contrato técnico de salida para segmentos, emociones
 y colores.
+
+La vista separa **Base de Arby** y **Perfiles de evento**. La base abre en
+**Conocimiento** y muestra un solo editor a la vez; el menú lateral permite
+cambiar de apartado sin perder lo escrito. Importar documentos y restaurar
+contenido son opciones desplegables. Las acciones de guardar y aplicar aparecen
+junto al estado del borrador, con una distribución adaptada a pantallas pequeñas.
