@@ -63,6 +63,19 @@ class SupportTests(unittest.TestCase):
         self.assertEqual(self.client.open('/api/content', method='PUT', json={}).status_code, 403)
         self.assertEqual(self.client.open('/api/content', method='DELETE', json={'id': 'toco-madera'}).status_code, 403)
 
+    def test_event_schedule_api_requires_auth_and_records_bogota_times(self):
+        self.assertEqual(self.client.get('/api/content/schedules').status_code, 401)
+        self.login()
+        data = {'event_id': 'toco-madera', 'start': '2035-01-10T09:00'}
+        self.assertEqual(self.client.post('/api/content/schedules', json=data).status_code, 403)
+        result = self.request('/api/content/schedules', data)
+        self.assertEqual(result.status_code, 200)
+        schedule = result.json()['schedules'][0]
+        self.assertTrue(schedule['starts_at'].endswith('-05:00'))
+        self.assertEqual(schedule['state'], 'pending')
+        response = self.request('/api/content/schedules', {'id': schedule['id']}, 'DELETE')
+        self.assertEqual(response.json()['schedules'][0]['state'], 'cancelled')
+
     def test_delete_event_and_reload_empty_list(self):
         self.login()
         response = self.request('/api/content', {'id': 'toco-madera'}, 'DELETE')

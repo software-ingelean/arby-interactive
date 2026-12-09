@@ -71,6 +71,10 @@ def update_content(profile=None, *, activate=False, delete=False, profile_id=Non
                 raise ValueError('No se encontró el evento.')
             if content['active'] and content['active']['id'] == profile_id:
                 raise ValueError('Desactiva el evento antes de eliminarlo.')
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='event_schedules'").fetchone():
+                for schedule in db.execute("SELECT profile,previous FROM event_schedules WHERE state IN ('pending','starting','running','ending')"):
+                    if json.loads(schedule[0])['id'] == profile_id:
+                        raise ValueError('Cancela la programación de este evento antes de eliminarlo.')
             content['profiles'] = [p for p in content['profiles'] if p['id'] != profile_id]
         elif activate:
             selected = next((p for p in content['profiles'] if p['id'] == profile_id), None)

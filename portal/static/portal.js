@@ -363,6 +363,9 @@ async function refresh() {
     pendingLabel();
     if (data.commands[0]) $('test-result').textContent = data.commands[0].message;
     if (currentView() === 'visits') await loadVisits();
+    if (currentView() === 'content' && contentLoaded && Date.now() - schedulesChecked > 10000) {
+      await loadSchedules().catch(error => { $('schedule-status').textContent = error.message; });
+    }
     if (currentRole === 'admin' && currentView() === 'audio' && Date.now() - audioChecked > 10000) {
       await loadAudio().catch(error => { $('audio-discovery').textContent = error.message; });
     } else if (currentRole === 'comercial' && currentView() === 'audio' && Date.now() - audioChecked > 10000) {
@@ -457,12 +460,17 @@ function visitsQuery() {
   const query = new URLSearchParams();
   if ($('visits-start').value) query.set('start', $('visits-start').value);
   if ($('visits-end').value) query.set('end', $('visits-end').value);
+  if ($('visits-event').value) query.set('event', $('visits-event').value);
   return query.toString();
 }
 async function loadVisits() {
   try {
     const query = visitsQuery();
     const data = await api(`/api/visits?${query}`);
+    const selectedEvent = $('visits-event').value;
+    $('visits-event').replaceChildren(new Option('Todos los eventos', ''),
+      ...(data.events || []).map(event => new Option(event.name, event.id)));
+    $('visits-event').value = selectedEvent;
     $('visits-export').href = `/api/visits/export.csv?${query}`;
     $('visits-summary').textContent = `${data.total} visitas · ${data.messages} mensajes.` +
       (data.incomplete ? ' Conteo incompleto: hubo fallos de almacenamiento.' : '') +
@@ -473,7 +481,7 @@ async function loadVisits() {
     const reasons = {timeout: 'Finalizada', shutdown: 'Cierre del programa', interrupted: 'Interrumpida'};
     for (const visit of data.visits) {
       const row = document.createElement('tr');
-      for (const value of [format(visit.started_at), format(visit.last_activity_at), format(visit.ended_at),
+      for (const value of [visit.event_name || 'Sin evento asignado', format(visit.started_at), format(visit.last_activity_at), format(visit.ended_at),
         reasons[visit.close_reason] || 'Activa', visit.messages]) {
         const cell = document.createElement('td');
         cell.textContent = value;
@@ -1231,6 +1239,8 @@ $('base-content-upload-target').addEventListener('change', event => selectBaseFi
 function renderContent(profile) {
   $('content-form').hidden = !profile;
   $('content-empty').hidden = Boolean(profile);
+  $('schedule-create').disabled = !profile;
+  $('schedule-event-name').textContent = profile ? `Evento: ${profile.name || 'Nuevo evento'}` : 'Crea un perfil para programarlo.';
   if (!profile) { contentId = null; contentDirty = false; return; }
   $('content-profile').disabled = false;
   contentId = profile.id;
@@ -1264,6 +1274,7 @@ async function loadContent() {
   renderContent(profile);
   renderContentList();
   contentLoaded = true;
+  await loadSchedules();
 }
 $('content-profile').addEventListener('change', event => {
   if (contentDirty) {
@@ -1445,4 +1456,64 @@ $('base-content-file').addEventListener('change', async event => {
     $('base-content-status').textContent = `Se añadió ${file.name}. Revisa y guarda el borrador base.`;
   } catch (error) { notice(error.message, true); }
   finally { event.target.value = ''; }
+});
+
+let schedulesChecked = 0;
+function renderSchedules(schedules) {
+  $('event-schedules').replaceChildren();
+  const states = {pending: 'Programado', starting: 'Aplicando', running: 'Activo', ending: 'Finalizando',
+    completed: 'Finalizado', missed: 'Horario no ejecutado', cancelled: 'Cancelado'};
+  const format = value => new Date(value).toLocaleString('es-CO', {timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short'});
+  for (const schedule of schedules) {
+    const row = document.createElement('article');
+    row.className = 'panel schedule-row';
+    const copy = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = schedule.name;
+    const dates = document.createElement('p');
+    dates.className = 'hint';
+    dates.textContent = `Inicio: ${format(schedule.starts_at)}`;
+    const status = document.createElement('p');
+    status.className = 'hint';
+    status.textContent = schedule.error || states[schedule.state] || schedule.state;
+    copy.append(title, dates, status);
+    row.append(copy);
+    if (['pending', 'starting', 'running', 'ending'].includes(schedule.state)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = schedule.state === 'pending' ? 'Cancelar inicio' : 'Cerrar evento';
+      button.addEventListener('click', () => guarded(button, async () => {
+        if (!await confirmAction(schedule.state === 'pending' ? 'Cancelar inicio' : 'Cerrar evento', schedule.state === 'pending' ? `¿Cancelar el inicio de «${schedule.name}»?` : `¿Cerrar «${schedule.name}»? Arby volverá a la base compartida en modo oficina.`)) return;
+        const data = await api('/api/content/schedules', 'DELETE', {id: schedule.id});
+        renderSchedules(data.schedules);
+        $('schedule-status').textContent = schedule.state === 'pending' ? 'Programación cancelada.' : 'Cierre solicitado. Se aplicará en unos segundos.';
+      }));
+      row.append(button);
+    }
+    $('event-schedules').append(row);
+  }
+}
+async function loadSchedules() {
+  const data = await api('/api/content/schedules');
+  schedulesChecked = Date.now();
+  renderSchedules(data.schedules);
+}
+$('schedule-form').addEventListener('submit', event => {
+  event.preventDefault();
+  guarded($('schedule-create'), async () => {
+    if (!contentId || !contentLoaded) throw new Error('Selecciona un perfil de evento.');
+    if (contentDirty) {
+      if (!$('content-form').reportValidity()) return;
+      const previousPending = eventApplyPending;
+      await saveContentDraft();
+      eventApplyPending = previousPending;
+      pendingLabel();
+    }
+    const data = await api('/api/content/schedules', 'POST', {
+      event_id: contentId, start: $('schedule-start').value,
+    });
+    renderSchedules(data.schedules);
+    $('schedule-status').textContent = 'Evento programado · Hora de Bogotá. El portal debe permanecer encendido.';
+  });
 });

@@ -83,13 +83,13 @@
           <h2>Visitas</h2>
           <p>Conversaciones, no personas únicas · Hora de Bogotá.</p>
           <form id="visits-form" class="actions">
-            <label>Desde<input id="visits-start" type="date"></label>
+            <label>Evento<select id="visits-event"><option value="">Todos los eventos</option></select></label><label>Desde<input id="visits-start" type="date"></label>
             <label>Hasta<input id="visits-end" type="date"></label>
             <button type="submit">Consultar</button>
             <a id="visits-export" class="button" href="/api/visits/export.csv">Descargar</a>
           </form>
           <p id="visits-summary" role="status" aria-live="polite"></p>
-          <div class="visits-scroll"><table class="visits-table"><thead><tr><th>Inicio</th><th>Última actividad</th><th>Cierre</th><th>Estado</th><th>Mensajes</th></tr></thead><tbody id="visits-rows"></tbody></table></div>
+          <div class="visits-scroll"><table class="visits-table"><thead><tr><th>Evento</th><th>Inicio</th><th>Última actividad</th><th>Cierre</th><th>Estado</th><th>Mensajes</th></tr></thead><tbody id="visits-rows"></tbody></table></div>
         </article>
       </section>
 
@@ -161,6 +161,17 @@
           <div class="content-actionbar"><div><p id="content-status" class="hint" role="status">Guarda un borrador o activa el evento para que Arby lo use.</p></div><div class="actions"><button id="content-save" type="submit" class="secondary">Guardar todo sin aplicar</button><button id="content-activate" type="button">Guardar todo y activar evento</button></div></div>
           <details class="content-reset"><summary>Dejar de usar un perfil de evento</summary><p class="hint">Arby usará únicamente la base compartida. Los perfiles guardados se conservan.</p><button id="content-default" type="button" class="secondary">Usar solo la base</button></details>
         </form>
+        <details class="panel content-import">
+          <summary>Programar por fecha</summary>
+          <form id="schedule-form">
+            <p id="schedule-event-name" class="hint">Selecciona un evento.</p>
+            <label>Fecha y hora de inicio<input id="schedule-start" type="datetime-local" required></label>
+            <p class="hint">Hora de Bogotá. El evento continúa hasta que lo cierres manualmente o se active otro. El inicio reinicia Arby.</p>
+            <button id="schedule-create" type="submit">Programar evento</button>
+          </form>
+        </details>
+        <div id="event-schedules" class="event-schedules" aria-live="polite"></div>
+        <p id="schedule-status" class="hint" role="status"></p>
         </div>
       </section>
 

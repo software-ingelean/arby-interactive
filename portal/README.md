@@ -799,3 +799,31 @@ Si está activo, guarda los otros cambios pendientes, vuelve a la base compartid
 elimina el perfil y solicita un solo reinicio. Los perfiles inactivos se eliminan
 sin reiniciar. Se puede dejar la lista vacía; el perfil inicial no reaparece al
 recargar. La base compartida y los demás eventos se conservan.
+
+## Visitas y horarios de eventos
+
+En **Visitas**, el filtro **Evento** permite consultar y descargar las conversaciones
+de cada perfil. Cada visita conserva el identificador y el nombre del evento cargado
+por Arby al comenzar; editar o eliminar el perfil no cambia el historial. Las visitas
+anteriores a esta versión aparecen como **Sin evento asignado**. El CSV incluye el
+evento y respeta los filtros de evento y fechas. El conteo sigue midiendo conversaciones,
+no personas únicas, y se registra en modo evento con entrada de voz activa.
+
+En **Contexto y frases → Perfiles de evento → Programar por fecha**, selecciona
+únicamente la fecha y hora de inicio, en hora de Bogotá. Se guarda una copia del
+perfil: editarlo después no modifica esa programación. Al iniciar, el portal
+publica esa copia, activa modo evento y solicita reiniciar Arby. No hay fecha de
+fin ni restauración automática, tampoco para programaciones de versiones anteriores.
+
+El evento sigue activo hasta pulsar **Cerrar evento**, cambiar de perfil o activar
+otro inicio programado. **Cerrar evento** vuelve a la base compartida y modo oficina;
+**Cancelar inicio** anula una programación que todavía no ha empezado.
+
+El portal revisa los inicios cada cinco segundos, sin necesitar un navegador abierto.
+Deben estar encendidos el equipo y `arby-portal`, y funcionar el helper para reiniciar
+Arby. En el PC se puede preparar la programación; sin helper el reinicio queda en
+error y se reintenta automáticamente. Un cambio puede interrumpir una conversación.
+No se permiten dos inicios a la misma hora. Si el portal estuvo apagado y pasaron
+varios inicios, se aplica solo el más reciente. Los cambios manuales se conservan
+hasta el siguiente inicio programado. Cancela la programación antes de eliminar
+su perfil. Los datos se guardan en `event_schedules`.

@@ -232,7 +232,7 @@ def main():
                 from libraries.core.arby_visits import VisitRecorder
                 runtime = ArbyRuntime(
                     bot, tts, emotion_colors=palette, debug=support.debug,
-                    visit_recorder=VisitRecorder(support.database) if event_mode and args.input_mode == "voice" and args.microphone_enabled and not args.demo else None,
+                    visit_recorder=VisitRecorder(support.database, event_profile=args.event_profile) if event_mode and args.input_mode == "voice" and args.microphone_enabled and not args.demo else None,
                     play_ambient_clip=ambient_audio.play if ambient_audio else None,
                 ).start()
                 clients.pop_all()  # Ownership is now held by the runtime worker.

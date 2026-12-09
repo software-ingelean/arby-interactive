@@ -435,3 +435,8 @@ input[type="range"] { cursor: pointer; }
 @media (max-width: 600px) {
   .event-picker { flex-basis: 100%; }
 }
+.event-schedules { display: grid; gap: 12px; margin-top: 18px; }
+.schedule-row { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 22px; }
+.schedule-row p { margin: 6px 0 0; }
+.schedule-row button { flex-shrink: 0; }
+@media (max-width: 600px) { .schedule-row { align-items: flex-start; flex-direction: column; } }

@@ -11,6 +11,32 @@ from libraries.core.arby_visits import VisitRecorder, initialize, report, connec
 
 
 class VisitsTests(unittest.TestCase):
+    def test_visits_keep_event_identity_and_filter_by_event(self):
+        from tests.test_event_content import profile
+        first = VisitRecorder(self.db, event_profile=profile())
+        first.begin()
+        first.message()
+        first.end()
+        other = VisitRecorder(self.db, event_profile=profile(id='colegio', name='Colegio'))
+        other.begin()
+        other.end()
+        result = report(self.db, event_id='feria')
+        self.assertEqual(result['total'], 1)
+        self.assertEqual(result['messages'], 1)
+        self.assertEqual(result['visits'][0]['event_name'], 'Feria de emprendimiento')
+        self.assertEqual(report(self.db, event_id='colegio')['total'], 1)
+        self.assertEqual(report(self.db, event_id='missing')['total'], 0)
+
+    def test_old_visits_are_migrated_without_inventing_an_event(self):
+        import sqlite3
+        legacy = self.db.parent / 'legacy.sqlite3'
+        with closing(sqlite3.connect(legacy)) as db, db:
+            db.execute('CREATE TABLE visits(id TEXT PRIMARY KEY,started_at REAL,last_activity_at REAL,ended_at REAL,close_reason TEXT,messages INTEGER DEFAULT 0)')
+            db.execute("INSERT INTO visits(id,started_at,last_activity_at) VALUES('old',0,0)")
+        initialize(legacy)
+        result = report(legacy, event_id='__legacy__')
+        self.assertEqual(result['total'], 1)
+        self.assertIsNone(result['visits'][0]['event_id'])
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -32,7 +58,7 @@ class VisitsTests(unittest.TestCase):
         interrupted = next(v for v in result['visits'] if v['close_reason'] == 'interrupted')
         self.assertIsNone(interrupted['ended_at'])
         self.assertFalse(result['incomplete'])
-        self.assertEqual(set(interrupted), {'id', 'started_at', 'last_activity_at', 'ended_at', 'close_reason', 'messages'})
+        self.assertEqual(set(interrupted), {'id', 'started_at', 'last_activity_at', 'ended_at', 'close_reason', 'messages', 'event_id', 'event_name'})
 
     def test_storage_failure_is_sticky_and_does_not_raise(self):
         with patch('libraries.core.arby_visits.connect', side_effect=OSError):

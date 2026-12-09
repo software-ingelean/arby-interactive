@@ -32,12 +32,19 @@ def initialize(database=DEFAULT_DATABASE):
                 id INTEGER PRIMARY KEY CHECK(id=1), incomplete INTEGER NOT NULL);
             INSERT OR IGNORE INTO visit_health VALUES(1,0);
         ''')
+        db.execute('BEGIN IMMEDIATE')
+        columns = {row[1] for row in db.execute('PRAGMA table_info(visits)')}
+        for column in ('event_id', 'event_name'):
+            if column not in columns:
+                db.execute(f'ALTER TABLE visits ADD COLUMN {column} TEXT')
 
 
 class VisitRecorder:
     """Used exclusively by the runtime worker. A failure stays visible across restarts."""
-    def __init__(self, database=DEFAULT_DATABASE):
+    def __init__(self, database=DEFAULT_DATABASE, *, event_profile=None):
         self.database = database
+        self.event_id = event_profile['id'] if event_profile else '__base__'
+        self.event_name = event_profile['name'] if event_profile else 'Base compartida'
         self.current = None
         self.error = None
         self.incomplete = False
@@ -64,8 +71,8 @@ class VisitRecorder:
         self.current = uuid.uuid4().hex
         now = time.time()
         self._write(lambda db: db.execute(
-            'INSERT INTO visits(id,started_at,last_activity_at) VALUES(?,?,?)',
-            (self.current, now, now)))
+            'INSERT INTO visits(id,started_at,last_activity_at,event_id,event_name) VALUES(?,?,?,?,?)',
+            (self.current, now, now, self.event_id, self.event_name)))
 
     def message(self):
         if self.current:
@@ -88,7 +95,7 @@ class VisitRecorder:
         return {'incomplete': self.incomplete, 'error': self.error}
 
 
-def report(database, start=None, end=None):
+def report(database, start=None, end=None, event_id=None):
     def boundary(value, following=False):
         try:
             parsed = date.fromisoformat(value)
@@ -102,6 +109,11 @@ def report(database, start=None, end=None):
     if lower is not None and upper is not None and lower >= upper:
         raise ValueError('La fecha inicial debe ser anterior o igual a la final.')
     clauses, values = [], []
+    if event_id == '__legacy__':
+        clauses.append('event_id IS NULL')
+    elif event_id:
+        clauses.append('event_id=?')
+        values.append(event_id)
     for clause, value in [('started_at>=?', lower), ('started_at<?', upper)]:
         if value is not None:
             clauses.append(clause)
@@ -110,10 +122,15 @@ def report(database, start=None, end=None):
         rows = db.execute('SELECT * FROM visits' + (' WHERE ' + ' AND '.join(clauses) if clauses else '') +
                           ' ORDER BY started_at DESC,id', values).fetchall()
         incomplete = bool(db.execute('SELECT incomplete FROM visit_health WHERE id=1').fetchone()[0])
+        events = db.execute('SELECT event_id,event_name FROM visits ORDER BY started_at DESC').fetchall()
+    choices = {}
+    for event in events:
+        choices.setdefault(event['event_id'] or '__legacy__', event['event_name'] or 'Sin evento asignado')
     visits = [dict(row) for row in rows]
     for visit in visits:
         for key in ('started_at', 'last_activity_at', 'ended_at'):
             if visit[key] is not None:
                 visit[key] = datetime.fromtimestamp(visit[key], timezone.utc).isoformat()
     return {'visits': visits, 'total': len(visits), 'messages': sum(v['messages'] for v in visits),
-            'incomplete': incomplete, 'timezone': 'America/Bogota'}
+            'incomplete': incomplete, 'timezone': 'America/Bogota',
+            'events': [{'id': key, 'name': name} for key, name in choices.items()]}

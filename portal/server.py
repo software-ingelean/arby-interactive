@@ -161,7 +161,7 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
                         return JsonResponse({'error': 'Introduce la clave de soporte.'}, status=401)
                     if role == 'comercial':
                         allowed = url in ('/api/status', '/api/logout', '/api/visits', '/api/visits/export.csv',
-                                          '/api/settings', '/api/content', '/api/content/base', '/api/content/activate', '/api/audio/volume', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
+                                          '/api/settings', '/api/content', '/api/content/base', '/api/content/activate', '/api/content/schedules', '/api/audio/volume', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
                                           '/api/network', '/api/network/connect', '/api/bluetooth',
                                           '/api/bluetooth/<str:operation>')
                         if not allowed:
@@ -211,7 +211,11 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
         return brand_asset(request)
 
     def visits_report(request):
-        result = report(database, request.GET.get('start'), request.GET.get('end'))
+        result = report(database, request.GET.get('start'), request.GET.get('end'), request.GET.get('event'))
+        from libraries.core.arby_content import load_content
+        known = {event['id'] for event in result['events']}
+        result['events'].extend({'id': profile['id'], 'name': profile['name']}
+                                for profile in load_content(database)['profiles'] if profile['id'] not in known)
         status = runtime_status(database)
         health = status.get('visits', {})
         result['incomplete'] = result['incomplete'] or bool(health.get('incomplete'))
@@ -228,12 +232,12 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
         result = visits_report(request)
         output = io.StringIO(newline='')
         writer = csv.writer(output)
-        writer.writerow(['id', 'inicio_America_Bogota', 'ultima_actividad_America_Bogota',
+        writer.writerow(['id', 'evento_id', 'evento', 'inicio_America_Bogota', 'ultima_actividad_America_Bogota',
                          'cierre_America_Bogota', 'motivo_cierre', 'mensajes', 'conteo_incompleto'])
         for visit in result['visits']:
             dates = [datetime.fromisoformat(visit[key]).astimezone(BOGOTA).isoformat()
                      if visit[key] else '' for key in ('started_at', 'last_activity_at', 'ended_at')]
-            writer.writerow([visit['id'], *dates, visit['close_reason'] or 'active',
+            writer.writerow([visit['id'], visit['event_id'] or '', visit['event_name'] or 'Sin evento asignado', *dates, visit['close_reason'] or 'active',
                              visit['messages'], result['incomplete']])
         return HttpResponse(output.getvalue(), content_type='text/csv', headers={
             'Content-Disposition': 'attachment; filename="arby-visitas.csv"'})
@@ -340,6 +344,20 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
         if 'id' not in data or (data['id'] is not None and not isinstance(data['id'], str)):
             raise ValueError('Selecciona el evento que quieres activar.')
         return jsonify(update_content(activate=True, profile_id=data['id'], database=database))
+
+    @route('/api/content/schedules', ['GET', 'POST', 'DELETE'])
+    def event_schedules(request):
+        from libraries.core.arby_event_schedule import list_schedules, create_schedule, cancel_schedule
+        if request.method == 'GET':
+            rows = list_schedules(database)
+        elif request.method == 'POST':
+            rows = create_schedule(body(request), database)
+        else:
+            identifier = body(request).get('id')
+            if not isinstance(identifier, str):
+                raise ValueError('Selecciona la programación que quieres cancelar.')
+            rows = cancel_schedule(identifier, database)
+        return jsonify(schedules=rows, timezone='America/Bogota')
 
     @route('/api/content/base', ['GET', 'PUT', 'POST'])
     def base_content(request):
@@ -471,8 +489,15 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
 
 def main():
     from waitress import serve
-    serve(create_app(), host=os.getenv('ARBY_PORTAL_HOST', '0.0.0.0'),
-          port=int(os.getenv('ARBY_PORTAL_PORT', '8080')), threads=4)
+    from libraries.core.arby_event_schedule import EventScheduler
+    application = create_app()
+    scheduler = EventScheduler(DEFAULT_DATABASE, system_action)
+    scheduler.start()
+    try:
+        serve(application, host=os.getenv('ARBY_PORTAL_HOST', '0.0.0.0'),
+              port=int(os.getenv('ARBY_PORTAL_PORT', '8080')), threads=4)
+    finally:
+        scheduler.stop()
 
 
 if __name__ == '__main__':
