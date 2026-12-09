@@ -264,7 +264,7 @@ function renderActivity(runtime, okay) {
   for (const id of ['overview-meter', 'audio-meter', 'test-meter']) { $(id).value = level; $(id).textContent = Math.round(level); }
   for (const role of ['input', 'output']) {
     const active = runtime.audio_active?.[role];
-    $(`${role}-active`).textContent = !okay ? 'En uso: sin confirmar.' : active ? `En uso: ${active.name} · ${active.detail}` : 'En uso: configuración instalada.';
+    $(`${role}-active`).textContent = !okay ? 'En uso: sin confirmar.' : active ? `En uso: ${audioDeviceName(active)}` : 'En uso: configuración instalada.';
   }
 }
 
@@ -360,12 +360,29 @@ function sameIdentity(left, right) {
   return left && right && Object.keys(left).every(key => left[key] === right[key]);
 }
 
+function audioDeviceName(device) {
+  const name = device.name || 'Dispositivo de audio';
+  if (/Headphones/i.test(name)) return 'Audífonos · Jack';
+  if (/vc4_hdmi|MAI PCM/i.test(name)) return 'Audio HDMI';
+  if (/voiceHAT/i.test(name)) return 'Tarjeta de voz Google';
+  const connection = device.identity?.driver === 'snd-usb-audio' ? 'USB' :
+    /Bluetooth/i.test(device.detail || '') ? 'Bluetooth' : '';
+  return connection ? `${name} · ${connection}` : name;
+}
+
 function renderAudio() {
+  $('audio-device-details').replaceChildren();
   for (const role of ['input', 'output']) {
     const select = $(`${role}-device`);
-    select.replaceChildren(new Option('Usar dispositivo de Administración', ''));
-    for (const device of audioDevices.filter(item => item.role === role)) {
-      select.add(new Option(`${device.name} · ${device.detail}`, device.id));
+    select.replaceChildren(new Option('Usar configuración instalada', ''));
+    const devices = audioDevices.filter(item => item.role === role);
+    for (const device of devices) {
+      const label = audioDeviceName(device);
+      const duplicates = devices.filter(item => audioDeviceName(item) === label);
+      select.add(new Option(duplicates.length > 1 ? `${label} (${duplicates.indexOf(device) + 1})` : label, device.id));
+      const detail = document.createElement('p');
+      detail.textContent = `${role === 'input' ? 'Micrófono' : 'Altavoz'}: ${device.name} · ${device.detail}`;
+      $('audio-device-details').append(detail);
     }
     const draft = audioDraft[role];
     const exact = audioDevices.find(device => device.role === role && sameIdentity(draft, device.identity));
@@ -374,7 +391,7 @@ function renderAudio() {
     if (draft && !matching) select.add(new Option(`No conectado · ${draft.name}`, '__saved__'));
     select.value = draft ? matching ? matching.id : '__saved__' : '';
     const message = !draft ? 'Sin selección en el panel. Se conserva la configuración instalada.' : matching ?
-      `Predeterminado: ${draft.name}. Se reconocerá aunque cambie de número.` :
+      `Seleccionado: ${audioDeviceName(matching)}.` :
       (isSaved ? audioInventory?.preferred[role]?.message : null) || 'El predeterminado no está conectado. Conéctalo o elige otro.';
     $(`${role}-preference`).textContent = message;
     $(`${role}-preference`).classList.toggle('unavailable', Boolean(draft && !matching));
@@ -466,7 +483,33 @@ $('logout').addEventListener('click', () => guarded($('logout'), async () => {
 function updateVolumeLabel() {
   $('playback-volume-value').textContent = `${$('playback-volume').value} %`;
 }
-$('playback-volume').addEventListener('input', updateVolumeLabel);
+let volumeTimer;
+let volumeApplying = false;
+let volumeQueued = false;
+async function applyOutputVolume() {
+  volumeQueued = true;
+  if (volumeApplying) return;
+  volumeApplying = true;
+  try {
+    while (volumeQueued) {
+      volumeQueued = false;
+      const payload = {volume: Number($('playback-volume').value)};
+      if (currentRole === 'admin') payload.output = audioDraft.output;
+      $('volume-hint').textContent = 'Aplicando volumen…';
+      try {
+        const result = await api('/api/audio/volume', 'PUT', payload);
+        $('volume-hint').textContent = `${result.name}: ${result.volume} %. Guarda para conservarlo al reiniciar.`;
+      } catch (error) {
+        $('volume-hint').textContent = error.message;
+      }
+    }
+  } finally { volumeApplying = false; }
+}
+$('playback-volume').addEventListener('input', () => {
+  updateVolumeLabel();
+  clearTimeout(volumeTimer);
+  volumeTimer = setTimeout(applyOutputVolume, 250);
+});
 for (const [id, delta] of [['volume-down', -10], ['volume-up', 10]]) {
   $(id).addEventListener('click', () => {
     const slider = $('playback-volume');

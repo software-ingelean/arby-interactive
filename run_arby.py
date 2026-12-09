@@ -10,7 +10,7 @@ import sqlite3
 import threading
 import time
 
-from libraries.audio.arby_devices import load_selection, apply_selection
+from libraries.audio.arby_devices import load_selection, apply_selection, set_output_volume
 from libraries.core.arby_support import SupportBridge, load_overrides, CONTROLS
 from dataclasses import asdict
 from libraries.core.arby_logging import configure_logging
@@ -36,6 +36,17 @@ def load_config():
     config = parse_config(load_overrides(), {})
     config.audio_selection = load_selection()
     config.audio_active = apply_selection(config, config.audio_selection)
+    config.player_volume = config.playback_volume
+    if config.audio_selection['output'] is not None and not config.mute:
+        try:
+            output = set_output_volume(config.audio_selection['output'], config.playback_volume)
+            if output['volume_sink']:
+                config.audio_driver = 'pulseaudio'
+                config.audio_device = output['volume_sink']
+            # The sink owns the volume; avoid attenuating every clip a second time.
+            config.player_volume = 100
+        except ValueError as exc:
+            print(f'Volumen de salida: {exc} Se usará el volumen de reproducción.', flush=True)
     return config
 
 
@@ -199,7 +210,7 @@ def main():
                     from libraries.audio.arby_tts import ArbyTTS, TTSConfig
                     overrides = {name: value for name, value in {
                         "voice": args.voice, "rate": args.rate, "pitch": args.pitch,
-                        "playback_volume": args.playback_volume,
+                        "playback_volume": args.player_volume,
                         "ffplay_path": args.ffplay, "audio_driver": args.audio_driver,
                         "audio_device": args.audio_device}.items() if value is not None}
                     support.checkpoint("Inicializando ArbyTTS", "run_arby.py · main → ArbyTTS")
@@ -210,7 +221,7 @@ def main():
                 if not args.mute and (event_mode or args.input_mode == "voice"):
                     ambient_audio = AmbientAudio(
                         ffplay=args.ffplay, audio_driver=args.audio_driver,
-                        audio_device=args.audio_device, playback_volume=args.playback_volume,
+                        audio_device=args.audio_device, playback_volume=args.player_volume,
                         player_context=getattr(tts, "_player_context", None),
                     )
                 from libraries.core.arby_visits import VisitRecorder

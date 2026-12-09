@@ -659,6 +659,16 @@ o del servicio puede seguir apareciendo en journal.
 
 En **Audio y dispositivos → Altavoz**, Admin y Comercial pueden ajustar el volumen
 entre 0 y 100 % con la barra o los botones − y + (pasos de 10 puntos).
-Pulsa **Guardar** y aplica los cambios cuando Arby esté libre. El valor se conserva
-al reiniciar y controla la voz, las grabaciones y los sonidos de evento de Arby.
-0 % silencia la reproducción; 100 % conserva el nivel original del audio.
+El cambio se aplica inmediatamente al altavoz seleccionado. Pulsa **Guardar y aplicar**
+para conservarlo al reiniciar. La velocidad de voz está en **Experiencia → Voz**.
+Los nombres cortos identifican las conexiones USB, Bluetooth, jack y HDMI; los
+controladores, puertos y direcciones aparecen en **Detalles de los dispositivos**.
+
+El volumen usa el sink seleccionado de PulseAudio/PipeWire o un control de reproducción
+ALSA de la tarjeta elegida. Nunca modifica la salida predeterminada como sustituto de
+un altavoz desconectado. El servicio del portal necesita acceso al servidor de audio
+o al mezclador ALSA; los errores se muestran junto a la barra. Cambia el volumen de
+esa salida, incluido el audio de otras aplicaciones que la usen. Al iniciar Arby se
+restaura el nivel guardado y se evita atenuar el audio dos veces. Si no hay mezclador
+accesible, Arby conserva el volumen de reproducción por software; el ajuste inmediato
+del portal informa del error. 0 % silencia la salida.

@@ -15,7 +15,7 @@ from functools import wraps
 from types import ModuleType
 
 from libraries.core.arby_ambient import DEFAULT_DATABASE
-from libraries.audio.arby_devices import inventory, load_selection
+from libraries.audio.arby_devices import inventory, load_selection, set_output_volume
 from libraries.core.arby_support import TESTS, initialize, settings, save_settings, runtime_status, enqueue, connect
 
 from django.core.handlers.wsgi import WSGIHandler
@@ -161,7 +161,7 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
                         return JsonResponse({'error': 'Introduce la clave de soporte.'}, status=401)
                     if role == 'comercial':
                         allowed = url in ('/api/status', '/api/logout', '/api/visits', '/api/visits/export.csv',
-                                          '/api/settings', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
+                                          '/api/settings', '/api/audio/volume', '/api/tests', '/api/tests/cancel', '/api/restart', '/api/power',
                                           '/api/network', '/api/network/connect', '/api/bluetooth',
                                           '/api/bluetooth/<str:operation>')
                         if not allowed:
@@ -313,6 +313,15 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     @route('/api/audio/devices', ['GET'])
     def audio_devices(request):
         return jsonify(inventory(load_selection(database)))
+
+    @route('/api/audio/volume', ['PUT'])
+    def audio_volume(request):
+        data = body(request)
+        preference = load_selection(database)['output']
+        if request.session.get('role') == 'admin' and 'output' in data:
+            preference = data['output']
+        device = set_output_volume(preference, data.get('volume'))
+        return jsonify(ok=True, name=device['name'], volume=data['volume'])
 
     @route('/api/tests/cancel', ['POST'])
     def cancel_test(request):
