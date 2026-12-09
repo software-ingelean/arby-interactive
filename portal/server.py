@@ -15,7 +15,7 @@ from functools import wraps
 from types import ModuleType
 
 from libraries.core.arby_ambient import DEFAULT_DATABASE
-from libraries.audio.arby_devices import inventory, load_selection, set_output_volume
+from libraries.audio.arby_devices import inventory, load_selection, set_output_volume, output_volume
 from libraries.core.arby_support import TESTS, initialize, settings, save_settings, runtime_status, enqueue, connect
 
 from django.core.handlers.wsgi import WSGIHandler
@@ -314,14 +314,16 @@ def create_app(database=DEFAULT_DATABASE, password_hash=None, system=system_acti
     def audio_devices(request):
         return jsonify(inventory(load_selection(database)))
 
-    @route('/api/audio/volume', ['PUT'])
+    @route('/api/audio/volume', ['GET', 'POST', 'PUT'])
     def audio_volume(request):
-        data = body(request)
+        data = {} if request.method == 'GET' else body(request)
         preference = load_selection(database)['output']
         if request.session.get('role') == 'admin' and 'output' in data:
             preference = data['output']
-        device = set_output_volume(preference, data.get('volume'))
-        return jsonify(ok=True, name=device['name'], volume=data['volume'])
+        device = (set_output_volume(preference, data.get('volume')) if request.method == 'PUT'
+                  else output_volume(preference))
+        return jsonify(ok=True, name=device['name'], volume=device['volume'],
+                       channels=device['channels'], muted=device['muted'], scale=device['volume_scale'])
 
     @route('/api/tests/cancel', ['POST'])
     def cancel_test(request):

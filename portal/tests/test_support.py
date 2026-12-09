@@ -55,6 +55,36 @@ class SupportTests(unittest.TestCase):
     def payload(self):
         return {'ambient': asdict(AmbientSettings('evento')), 'controls': {'mute': True, 'mic_gain_db': 10, 'rate': '+8%'}}
 
+    def test_volume_api_returns_confirmed_level_instead_of_requested_level(self):
+        self.login()
+        actual = {'name': 'Altavoz USB', 'volume': 29, 'channels': [29, 29],
+                  'muted': False, 'volume_scale': 'ALSA · Speaker'}
+        with patch('portal.server.set_output_volume', return_value=actual) as write:
+            response = self.request('/api/audio/volume', {'volume': 30}, 'PUT')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['volume'], 29)
+        write.assert_called_once_with(None, 30)
+
+    def test_volume_api_can_read_without_writing(self):
+        self.login()
+        actual = {'name': 'Altavoz USB', 'volume': 19, 'channels': [19, 19],
+                  'muted': True, 'volume_scale': 'ALSA · Speaker'}
+        before = settings(self.database)
+        with patch('portal.server.output_volume', return_value=actual) as read, \
+                patch('portal.server.set_output_volume') as write:
+            response = self.request('/api/audio/volume', {'output': None}, 'POST')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['volume'], 19)
+        self.assertTrue(response.json()['muted'])
+        read.assert_called_once_with(None)
+        write.assert_not_called()
+        self.assertEqual(settings(self.database), before)
+
+    def test_volume_read_requires_login_and_csrf(self):
+        self.assertEqual(self.request('/api/audio/volume', {}, 'POST').status_code, 401)
+        self.login()
+        self.assertEqual(self.client.open('/api/audio/volume', method='POST', json={}).status_code, 403)
+
     def test_authentication_and_csrf_are_required(self):
         self.assertEqual(self.client.get('/api/status').status_code, 401)
         self.assertEqual(self.client.post('/api/login', json={'password': 'support-test'}).status_code, 403)

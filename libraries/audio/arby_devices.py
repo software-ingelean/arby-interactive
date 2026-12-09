@@ -2,6 +2,7 @@
 from contextlib import closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -104,54 +105,70 @@ def bluetooth_output(driver, name, address, endpoint):
 
 
 def set_output_volume(preference, volume, *, devices=None):
-    """Change only the selected playback endpoint, never the system default."""
+    """Set and read back the selected output in its mixer scale."""
     if type(volume) is not int or not 0 <= volume <= 100:
         raise ValueError('El volumen debe estar entre 0 y 100.')
+    return output_volume(preference, volume=volume, devices=devices)
+
+
+def output_volume(preference, *, volume=None, devices=None):
+    """Physical cards use alsamixer's mapped scale; Bluetooth uses its sink."""
     if preference is None:
-        raise ValueError('Selecciona un altavoz antes de cambiar su volumen.')
+        raise ValueError('Selecciona un altavoz antes de consultar su volumen.')
     validate_selection({'input': None, 'output': preference})
     device = find_preferred(preference, 'output', discover_devices() if devices is None else devices)
     endpoint = None
-    driver = device['identity']['driver']
-    if driver == 'pulse-bluetooth':
-        endpoint = device['identity']['port']
-    elif 'card' in device:
+
+    def run(argv):
         try:
-            sinks = json.loads(command_output(['pactl', '--format=json', 'list', 'sinks']) or '[]')
-        except (ValueError, TypeError):
-            sinks = []
-        matches = []
-        for sink in sinks if isinstance(sinks, list) else []:
-            if not isinstance(sink, dict):
-                continue
-            properties = sink.get('properties') or {}
-            if (str(properties.get('alsa.card')) == str(device['card'])
-                    and str(properties.get('alsa.device')) == str(device['identity']['pcm'])):
-                matches.append(sink.get('name'))
-        if len(matches) == 1:
-            endpoint = matches[0]
-    try:
-        if endpoint:
-            subprocess.run(['pactl', 'set-sink-volume', endpoint, f'{volume}%'],
-                           capture_output=True, text=True, check=True, timeout=3)
+            return subprocess.run(argv, capture_output=True, text=True, check=True, timeout=3,
+                                  env={**os.environ, 'LC_ALL': 'C'}).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError('No se pudo acceder al volumen del altavoz. Comprueba su conexión y los permisos de audio del servicio.') from exc
+
+    if device['identity']['driver'] == 'pulse-bluetooth':
+        endpoint = device['identity']['port']
+        if volume is not None:
+            run(['pactl', 'set-sink-volume', endpoint, f'{volume}%'])
             if volume > 0:
-                subprocess.run(['pactl', 'set-sink-mute', endpoint, '0'],
-                               capture_output=True, text=True, check=True, timeout=3)
-        elif 'card' in device:
-            # Restrict ALSA fallback to a playback volume control on this card.
-            listing = command_output(['amixer', '-c', str(device['card']), 'scontents'])
-            controls = re.split(r"Simple mixer control '", listing)[1:]
-            control = next((part.split("'", 1)[0] for part in controls
-                            if re.search(r'Capabilities:.*\bpvolume\b', part)), None)
-            if control is None:
-                raise ValueError('Este altavoz no ofrece un control de volumen accesible. Revisa los permisos de audio.')
-            subprocess.run(['amixer', '-c', str(device['card']), 'sset', control, f'{volume}%'],
-                           capture_output=True, text=True, check=True, timeout=3)
-        else:
-            raise ValueError('Esta salida no ofrece un control de volumen accesible desde el portal.')
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ValueError('No se pudo cambiar el volumen del altavoz. Comprueba su conexión y los permisos de audio del servicio.') from exc
-    return {**device, 'volume_sink': endpoint}
+                run(['pactl', 'set-sink-mute', endpoint, '0'])
+        result = run(['pactl', 'get-sink-volume', endpoint])
+        levels = [int(level) for level in re.findall(r'/\s*(\d+)%', result)]
+        muted = bool(re.search(r'\byes\b', run(['pactl', 'get-sink-mute', endpoint])))
+        scale = 'PipeWire / PulseAudio'
+    elif 'card' in device:
+        # Use the hardware mixer even when PipeWire exposes the same card.
+        # amixer's default raw percentage differs from alsamixer's mapped one.
+        base = ['amixer', '-M', '-c', str(device['card'])]
+        listing = run([*base, 'scontents'])
+        controls = re.split(r"Simple mixer control '", listing)[1:]
+        controls = [part for part in controls if re.search(r'Capabilities:.*\bpvolume\b', part)]
+        if not controls:
+            raise ValueError('Este altavoz no ofrece un control de volumen accesible. Revisa los permisos de audio.')
+        preferred_names = ('Speaker', 'Master', 'PCM', 'Headphone')
+        control = next((part for name in preferred_names for part in controls
+                        if part.split("'", 1)[0] == name), controls[0])
+        # Preserve the mixer index so a second identically named control is distinct.
+        match = re.match(r"([^']+)',(\d+)", control)
+        if match is None:
+            raise ValueError('No se pudo identificar el control de volumen del altavoz.')
+        selector = f'{match[1]},{match[2]}'
+        if volume is not None:
+            args = [*base, 'sset', selector, 'playback', f'{volume}%']
+            if volume > 0 and re.search(r'Capabilities:.*\bpswitch\b', control):
+                args.append('unmute')
+            run(args)
+        result = run([*base, 'sget', selector])
+        playback = [line for line in result.splitlines() if re.search(r'Playback\s+\d+', line)]
+        levels = [int(level) for line in playback for level in re.findall(r'\[(\d+)%\]', line)]
+        muted = bool(playback) and all('[off]' in line for line in playback)
+        scale = 'ALSA · ' + match[1]
+    else:
+        raise ValueError('Esta salida no ofrece un control de volumen accesible desde el portal.')
+    if not levels:
+        raise ValueError('No se pudo leer el volumen real del altavoz.')
+    return {**device, 'volume_sink': endpoint, 'volume': round(sum(levels) / len(levels)),
+            'channels': levels, 'muted': muted, 'volume_scale': scale}
 
 
 def discover_bluetooth_outputs():

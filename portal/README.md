@@ -664,8 +664,14 @@ para conservarlo al reiniciar. La velocidad de voz está en **Experiencia → Vo
 Los nombres cortos identifican las conexiones USB, Bluetooth, jack y HDMI; los
 controladores, puertos y direcciones aparecen en **Detalles de los dispositivos**.
 
-El volumen usa el sink seleccionado de PulseAudio/PipeWire o un control de reproducción
-ALSA de la tarjeta elegida. Nunca modifica la salida predeterminada como sustituto de
+Las tarjetas físicas usan su control ALSA con la escala perceptual de `alsamixer`
+(`amixer -M`), aunque PipeWire también publique esa tarjeta. Bluetooth usa su sink
+de PulseAudio/PipeWire. Después de escribir se consulta el nivel real: el portal
+muestra el valor confirmado, incluidos redondeos del hardware, canales distintos y
+silencio. También consulta el nivel al abrir el panel, cambiar de altavoz y actualizar
+el inventario, para reflejar cambios hechos desde otro mezclador. Un error de lectura
+se muestra como volumen sin confirmar, sin afirmar que el valor solicitado se aplicó.
+Nunca modifica la salida predeterminada como sustituto de
 un altavoz desconectado. El servicio del portal necesita acceso al servidor de audio
 o al mezclador ALSA; los errores se muestran junto a la barra. Cambia el volumen de
 esa salida, incluido el audio de otras aplicaciones que la usen. Al iniciar Arby se

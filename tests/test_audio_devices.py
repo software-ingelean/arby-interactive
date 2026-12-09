@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from libraries.audio.arby_devices import (
     apply_selection, discover_devices, find_preferred, inventory,
     load_selection, portaudio_input, validate_selection, discover_bluetooth_outputs, bluetooth_output,
+    set_output_volume, output_volume,
 )
 from libraries.core.arby_support import initialize, save_settings, settings
 
@@ -26,6 +27,59 @@ def device(role='input', card=1, **updates):
 
 
 class AudioIdentityTests(unittest.TestCase):
+    def test_usb_volume_uses_alsamixer_scale_and_returns_hardware_readback(self):
+        output = device(role='output', card=7)
+        listing = "Simple mixer control 'Speaker',0\n  Capabilities: pvolume pswitch\n"
+        actual = 'Front Left: Playback 12 [29%] [-12dB] [on]\nFront Right: Playback 12 [29%] [-12dB] [on]\n'
+        with patch('libraries.audio.arby_devices.subprocess.run', side_effect=[
+                SimpleNamespace(stdout=listing), SimpleNamespace(stdout=''), SimpleNamespace(stdout=actual)]) as run:
+            result = set_output_volume(output['identity'], 30, devices=[output])
+        self.assertEqual(run.call_args_list[0].args[0], ['amixer', '-M', '-c', '7', 'scontents'])
+        self.assertEqual(run.call_args_list[1].args[0],
+                         ['amixer', '-M', '-c', '7', 'sset', 'Speaker,0', 'playback', '30%', 'unmute'])
+        self.assertEqual(run.call_args_list[2].args[0], ['amixer', '-M', '-c', '7', 'sget', 'Speaker,0'])
+        self.assertEqual(result['volume'], 29)
+        self.assertEqual(result['channels'], [29, 29])
+        self.assertIsNone(result['volume_sink'])
+
+    def test_usb_volume_read_is_read_only_and_keeps_channel_levels_and_mute(self):
+        output = device(role='output', card=4)
+        listing = "Simple mixer control 'Mic',0\n  Capabilities: cvolume\nSimple mixer control 'Speaker',1\n  Capabilities: pvolume pswitch\n"
+        actual = 'Front Left: Playback 12 [19%] [off]\nFront Right: Playback 13 [21%] [off]\n'
+        with patch('libraries.audio.arby_devices.subprocess.run', side_effect=[
+                SimpleNamespace(stdout=listing), SimpleNamespace(stdout=actual)]) as run:
+            result = output_volume(output['identity'], devices=[output])
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0], ['amixer', '-M', '-c', '4', 'sget', 'Speaker,1'])
+        self.assertEqual(result['channels'], [19, 21])
+        self.assertTrue(result['muted'])
+
+    def test_bluetooth_volume_reads_back_sink_level(self):
+        output = bluetooth_output('pulse-bluetooth', 'F68', 'AA:BB:CC:DD:EE:FF', 'bluez_output.test')
+        with patch('libraries.audio.arby_devices.subprocess.run', side_effect=[
+                SimpleNamespace(stdout=''), SimpleNamespace(stdout=''),
+                SimpleNamespace(stdout='Volume: front-left: 19661 / 30% / -31.37 dB, front-right: 19661 / 30% / -31.37 dB'),
+                SimpleNamespace(stdout='Mute: no')]) as run:
+            result = set_output_volume(output['identity'], 30, devices=[output])
+        self.assertEqual(run.call_args_list[0].args[0], ['pactl', 'set-sink-volume', 'bluez_output.test', '30%'])
+        self.assertEqual(result['volume'], 30)
+        self.assertFalse(result['muted'])
+        self.assertEqual(result['volume_sink'], 'bluez_output.test')
+
+    def test_volume_does_not_claim_success_without_readback(self):
+        output = device(role='output')
+        listing = "Simple mixer control 'Speaker',0\n  Capabilities: pvolume\n"
+        with patch('libraries.audio.arby_devices.subprocess.run', side_effect=[
+                SimpleNamespace(stdout=listing), SimpleNamespace(stdout=''), SimpleNamespace(stdout='')]):
+            with self.assertRaisesRegex(ValueError, 'leer el volumen real'):
+                set_output_volume(output['identity'], 30, devices=[output])
+
+    def test_volume_never_uses_default_for_disconnected_selection(self):
+        with patch('libraries.audio.arby_devices.subprocess.run') as run:
+            with self.assertRaises(ValueError):
+                set_output_volume(identity(), 30, devices=[])
+            run.assert_not_called()
+
     def test_bluetooth_outputs_are_discovered_with_stable_identity(self):
         import json
         outputs = {

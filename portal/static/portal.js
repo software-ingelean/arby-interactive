@@ -210,6 +210,7 @@ function fill(data) {
   audioDraft = structuredClone(data.saved.audio || {input: null, output: null});
   renderAudio();
   filled = true;
+  readOutputVolume();
 }
 
 function updateVisibility(runtime) {
@@ -346,6 +347,9 @@ async function refresh() {
     if (currentView() === 'visits') await loadVisits();
     if (currentRole === 'admin' && currentView() === 'audio' && Date.now() - audioChecked > 10000) {
       await loadAudio().catch(error => { $('audio-discovery').textContent = error.message; });
+    } else if (currentRole === 'comercial' && currentView() === 'audio' && Date.now() - audioChecked > 10000) {
+      audioChecked = Date.now();
+      await readOutputVolume();
     }
   } catch (error) {
     $('connection').textContent = 'Sin conexión';
@@ -408,6 +412,7 @@ async function loadAudio() {
     audioChecked = Date.now();
     $('audio-discovery').textContent = audioInventory.message;
     renderAudio();
+    await readOutputVolume();
   } finally { audioLoading = false; $('refresh-audio').disabled = false; }
 }
 
@@ -417,6 +422,13 @@ for (const role of ['input', 'output']) {
     const device = audioDevices.find(item => item.id === event.target.value && item.role === role);
     if (event.target.value === '__saved__') return;
     audioDraft[role] = device ? structuredClone(device.identity) : null;
+    if (role === 'output') {
+      volumeGeneration++;
+      clearTimeout(volumeTimer);
+      volumeTimer = null;
+      volumeQueued = false;
+      readOutputVolume();
+    }
     dirty = true;
     renderAudio();
     pendingLabel();
@@ -486,6 +498,27 @@ function updateVolumeLabel() {
 let volumeTimer;
 let volumeApplying = false;
 let volumeQueued = false;
+let volumeGeneration = 0;
+function showOutputVolume(result) {
+  $('playback-volume').value = Math.min(100, result.volume);
+  $('playback-volume-value').textContent = `${result.volume} %`;
+  const channels = result.channels.some(level => level !== result.channels[0])
+    ? ` Canales: ${result.channels.join(' / ')} %.` : '';
+  $('volume-hint').textContent = `${result.name}: ${result.volume} %${result.muted ? ' · Silenciado' : ''}. ${result.scale}.${channels} Guarda para conservarlo al reiniciar.`;
+}
+async function readOutputVolume() {
+  if (volumeApplying || volumeTimer) return;
+  const generation = volumeGeneration;
+  const payload = currentRole === 'admin' ? {output: audioDraft.output} : {};
+  try {
+    const result = await api('/api/audio/volume', 'POST', payload);
+    if (generation === volumeGeneration && !volumeApplying && !volumeTimer) showOutputVolume(result);
+  } catch (error) {
+    if (generation === volumeGeneration && !volumeApplying && !volumeTimer) {
+      $('volume-hint').textContent = `Volumen real sin confirmar. ${error.message}`;
+    }
+  }
+}
 async function applyOutputVolume() {
   volumeQueued = true;
   if (volumeApplying) return;
@@ -494,21 +527,23 @@ async function applyOutputVolume() {
     while (volumeQueued) {
       volumeQueued = false;
       const payload = {volume: Number($('playback-volume').value)};
+      const generation = volumeGeneration;
       if (currentRole === 'admin') payload.output = audioDraft.output;
       $('volume-hint').textContent = 'Aplicando volumen…';
       try {
         const result = await api('/api/audio/volume', 'PUT', payload);
-        $('volume-hint').textContent = `${result.name}: ${result.volume} %. Guarda para conservarlo al reiniciar.`;
+        if (generation === volumeGeneration) showOutputVolume(result);
       } catch (error) {
-        $('volume-hint').textContent = error.message;
+        if (generation === volumeGeneration) $('volume-hint').textContent = error.message;
       }
     }
   } finally { volumeApplying = false; }
 }
 $('playback-volume').addEventListener('input', () => {
+  volumeGeneration++;
   updateVolumeLabel();
   clearTimeout(volumeTimer);
-  volumeTimer = setTimeout(applyOutputVolume, 250);
+  volumeTimer = setTimeout(() => { volumeTimer = null; applyOutputVolume(); }, 250);
 });
 for (const [id, delta] of [['volume-down', -10], ['volume-up', 10]]) {
   $(id).addEventListener('click', () => {
