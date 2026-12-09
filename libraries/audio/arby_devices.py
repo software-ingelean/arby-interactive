@@ -122,14 +122,27 @@ def discover_bluetooth_outputs():
                                             match[1].replace('_', ':'), endpoint))
     rows = command_output(['bluealsa-aplay', '-L']).splitlines()
     for index, row in enumerate(rows):
-        match = re.fullmatch(r'bluealsa:DEV=((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}),PROFILE=(a2dp|sco),SRV=([A-Za-z0-9_.-]+)', row)
-        if not match or index + 1 >= len(rows):
+        row = row.strip()
+        if not row.startswith('bluealsa:') or index + 1 >= len(rows):
+            continue
+        # BlueALSA versions differ in parameter order; SRV can also be omitted.
+        parameters = row.removeprefix('bluealsa:').split(',')
+        if any('=' not in parameter for parameter in parameters):
+            continue
+        options = dict(parameter.split('=', 1) for parameter in parameters)
+        address = options.get('DEV', '')
+        profile = options.get('PROFILE', '')
+        service = options.get('SRV', 'org.bluealsa')
+        if (not re.fullmatch(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}', address)
+                or profile not in ('a2dp', 'sco')
+                or not re.fullmatch(r'[A-Za-z0-9_.-]+', service)):
             continue
         description = rows[index + 1].strip()
         if not description.endswith(', playback'):
             continue
-        address = match[1]
-        devices.append(bluetooth_output('bluealsa', description.split(',')[0], address, row))
+        # Normalize the endpoint so saved selections survive a listing order change.
+        endpoint = f'bluealsa:DEV={address.upper()},PROFILE={profile},SRV={service}'
+        devices.append(bluetooth_output('bluealsa', description.split(',')[0], address, endpoint))
     return devices
 
 
