@@ -383,7 +383,7 @@ class GoogleWorker(threading.Thread):
             log("[CONVERSACION] Terminó la ventana de escucha. Esperando 'Arby'.")
 
     @conversation_locked
-    def _listen_for_command(self):
+    def _listen_for_command(self, *, direct_command=False):
         starting = self.mode == 'WAKE'
         self.mode = 'COMMAND'
         self.conversation_active.set()
@@ -391,7 +391,8 @@ class GoogleWorker(threading.Thread):
             self.conversation_epoch += 1
             self.conversation_started_at = time.monotonic()
             if self.on_conversation_start:
-                invitation = self.on_conversation_start()
+                invitation = (self.on_conversation_start(suppress_greeting=True)
+                              if direct_command else self.on_conversation_start())
                 if isinstance(invitation, Future):
                     self.answer_future = invitation
                     self.deadline = None
@@ -483,7 +484,8 @@ class GoogleWorker(threading.Thread):
                 return
             if matched and (self.mode == 'WAKE' or leading_wake):
                 log('[ARBY] ACTIVADO')
-                self._listen_for_command()
+                self._listen_for_command(direct_command=bool(
+                    remainder and parse_command(remainder, voice=True)))
                 if remainder:
                     log(f'[PREGUNTA] {remainder}')
                     self.deliver(remainder)

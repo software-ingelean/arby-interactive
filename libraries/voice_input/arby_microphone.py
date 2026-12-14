@@ -49,10 +49,12 @@ class MicrophoneInput:
         except OSError:
             logging.getLogger(__name__).warning('No se pudo enviar el estado al sensor', exc_info=True)
 
-    def conversation_started(self):
+    def conversation_started(self, *, suppress_greeting=False):
         self.notify_sensor(True)
         if self.track_visits:
             self.runtime.visit_event('start')
+        if suppress_greeting:
+            return
         if self.proximity_sensor or self.event_mode:
             if not self._greetings:
                 self._greetings = list(self.greeting_catalog or (EVENT_GREETINGS if self.event_mode else PROXIMITY_GREETINGS))
