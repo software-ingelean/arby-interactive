@@ -3,8 +3,23 @@ import json
 from pathlib import Path
 import re
 import unicodedata
+from libraries.core.arby_response import make_segment, normalize_reply
 
 DEFAULT_PRESENTATIONS = Path(__file__).resolve().parents[2] / 'config' / 'arby_presentations.json'
+
+
+def presentation_reply(speech):
+    """Accept plain text or ordered text/expression blocks; validate before playback."""
+    if isinstance(speech, str):
+        return normalize_reply({'segments': [make_segment(speech, 'alegres')]})
+    if not isinstance(speech, list):
+        raise ValueError('Una presentación debe ser texto o una lista de bloques.')
+    segments = []
+    for block in speech:
+        if not isinstance(block, dict) or set(block) - {'text', 'eyes'} or 'text' not in block:
+            raise ValueError('Cada bloque requiere text y admite eyes.')
+        segments.append(make_segment(block['text'], block.get('eyes', 'alegres')))
+    return normalize_reply({'segments': segments})
 
 
 def normalize(text):
@@ -19,8 +34,11 @@ def load_presentations(path=DEFAULT_PRESENTATIONS):
         raise ValueError('Las presentaciones deben ser un objeto empresa: texto.')
     result = {}
     for name, speech in data.items():
-        if not isinstance(name, str) or not normalize(name) or not isinstance(speech, str) or not speech.strip():
-            raise ValueError('Cada presentación necesita empresa y texto no vacíos.')
+        if name == '_comment':
+            continue
+        if not isinstance(name, str) or not normalize(name):
+            raise ValueError('Cada presentación necesita una empresa no vacía.')
+        presentation_reply(speech)
         key = normalize(name)
         if key in result:
             raise ValueError('Hay empresas con nombres equivalentes.')

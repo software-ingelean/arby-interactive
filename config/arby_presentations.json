@@ -1,1 +1,43 @@
-{}
+{
+  "_comment": "Emociones disponibles para eyes: triste, alegres, sorprendidos, pensativos, locos, enojado, duda, guiño ojo, dormido, relato extenso, enamorados (corazones). Si omites eyes, se usa alegres.",
+  "INGE-LEAN": [
+    {
+      "text": "Hola, soy una planta… aunque no una planta cualquiera.",
+      "eyes": "sorprendidos"
+    },
+    {
+      "text": "Hace poco conocí a INGE-LEAN y  ARBILTO FRUTAL descubrí que podía hacer mucho más que crecer. Hoy puedo detectar lo que sucede a mi alrededor, interactuar con las personas y hasta contarles sobre productos, procesos y tecnología.",
+      "eyes": "alegres"
+    },
+    {
+      "text": "Porque en INGE-LEAN convierten ideas que parecen del futuro en soluciones reales, combinando automatización, electrónica, software e inteligencia artificial.",
+      "eyes": "pensativos"
+    },
+    {
+      "text": "Así que si conoces una empresa que tenga un proceso que quiera medir, automatizar o hacer más inteligente, preséntale a INGE-LEAN.",
+      "eyes": "alegres"
+    },
+    {
+      "text": "Quién sabe… quizá la próxima en hablar no sea una planta, sino su propia empresa",
+      "eyes": "guiño ojo"
+    }
+  ],
+  "Arbilito Frutal": [
+    {
+      "text": "Hola, soy Árbi de Arbilito Frutal.",
+      "eyes": "alegres"
+    },
+    {
+      "text": "Hacemos plantas interactivas que acercan la naturaleza a los espacios cotidianos, simples, bonitas, listas para disfrutar.",
+      "eyes": "sorprendidos"
+    },
+    {
+      "text": "Cada árbol se entrega pensado para que el paisajismo luzca y el espacio se sienta vivo.",
+      "eyes": "alegres"
+    },
+    {
+      "text": "Queremos que el futuro también dé frutos.",
+      "eyes": "enamorados"
+    }
+  ]
+}

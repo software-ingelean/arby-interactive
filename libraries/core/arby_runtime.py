@@ -10,7 +10,7 @@ from libraries.eyes.arby_eyes import EMOTION_STATES, normalize_state
 from libraries.audio.arby_recordings import BOT_ERROR, BOT_TRY_LATER, REPEAT_QUESTION
 from libraries.core.arby_response import normalize_reply, validate_color, make_segment
 from libraries.core.arby_ambient import AmbientAction
-from libraries.core.arby_commands import parse_command, normalize
+from libraries.core.arby_commands import parse_command, normalize, presentation_reply
 
 LOGGER = logging.getLogger(__name__)
 IDLE_COLOR = (40, 215, 255)
@@ -204,6 +204,7 @@ class ArbyRuntime:
                 speech = self.presentations.get(argument)
                 if speech is None:
                     speech = 'No tengo una presentación configurada para esa empresa.'
+                return self._submit('fixed', presentation_reply(speech))
             else:
                 speech = ('Puedes decir: Arby presenta a una empresa, Arby silencio, '
                           'Arby pausa frases, Arby reanuda frases, Arby adiós o Arby ayuda.')

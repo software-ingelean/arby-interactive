@@ -210,3 +210,24 @@ por micrófono durante una frase. La consola también espera cada respuesta ante
 de pedir otra entrada. Para interrupción hablada durante la reproducción queda
 pendiente integrar escucha simultánea con control del eco; la cancelación del
 runtime puede invocarse desde otro control mientras habla.
+
+Para cambiar los ojos durante una presentación, usa una lista de bloques en lugar
+ de un único texto (máximo ocho). La expresión cambia al empezar cada bloque;
+los colores de la tira LED acompañan la emoción usando la paleta de Arby:
+
+```json
+{
+  "EMPRESA": [
+    {"text": "Hola, tengo algo que contarte.", "eyes": "sorprendidos"},
+    {"text": "Así convertimos las ideas en realidad.", "eyes": "alegres"},
+    {"text": "¿Te imaginas lo que podemos hacer juntos?", "eyes": "guiño ojo"}
+  ]
+}
+```
+
+Expresiones disponibles: `triste`, `alegres`, `sorprendidos`, `pensativos`,
+`locos`, `enojado`, `duda`, `guiño ojo`, `dormido`, `relato extenso`, `enamorados`.
+Si omites `eyes`, se usa `alegres`. Puedes combinar empresas con texto simple y
+empresas con bloques en el mismo archivo. No escribas saltos de línea literales
+dentro de un texto entre comillas: usa `\n` o separa el discurso en bloques.
+Reinicia Arby para cargar los cambios.
