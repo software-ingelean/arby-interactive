@@ -132,6 +132,9 @@ def main():
     try:
         with ExitStack() as stack:
             ambient_settings = load_ambient_settings()
+            event_mode = ambient_settings.mode == "evento"
+            if not event_mode:
+                args.event_profile = None
             support.snapshot['effective'] = {
                 'ambient': asdict(ambient_settings),
                 'audio': args.audio_selection,
@@ -150,7 +153,6 @@ def main():
                 'eyes': {'state': 'disabled' if args.eyes == 'none' else 'unknown', 'detail': 'Desactivados.' if args.eyes == 'none' else 'Pendientes de inicializar.'},
                 'strip': {'state': 'disabled' if not args.strip else 'unknown', 'detail': 'Simulada.' if not args.strip else 'Pendiente de inicializar.'},
             }
-            event_mode = ambient_settings.mode == "evento"
             ambient = AmbientSequence(ambient_settings, speak=not args.mute,
                                       phrases=args.event_profile['phrases'] if args.event_profile else None)
             support.debug.event("inicio", "Modo seleccionado", mode=ambient_settings.mode)

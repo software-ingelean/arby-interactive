@@ -117,7 +117,6 @@ class ArbyBot:
     def __init__(self, context_path=None, index_path=None, *, api_key=None,
                  config=None, client=None, knowledge=None, event_profile=None, base_content=None):
         from copy import deepcopy
-        self.event_profile = deepcopy(event_profile)
         from libraries.core.arby_content import BASE_FIELDS, default_base
         self._custom_base = base_content is not None
         supplied_base = deepcopy(base_content or {})
@@ -128,6 +127,7 @@ class ArbyBot:
             fallback_models=tuple(m.strip() for m in os.getenv(
                 "GEMINI_FALLBACK_MODELS", "").split(",") if m.strip()),
             model_cooldown_seconds=float(os.getenv("ARBY_MODEL_COOLDOWN_SECONDS", "60")))
+        self.event_profile = deepcopy(event_profile) if self.config.event_mode else None
         self._models = tuple(dict.fromkeys((self.config.model, *self.config.fallback_models)))
         self._model_retry_at = {}
         self._model_errors = {}

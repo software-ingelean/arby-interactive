@@ -26,7 +26,7 @@ class MicrophoneInput:
         self.sensor_peer = None
         self.closing = False
         self.event_mode = event_mode
-        self.greeting_catalog = tuple(greetings) if greetings else None
+        self.greeting_catalog = tuple(greetings) if event_mode and greetings else None
         self._greetings = []
         self._last_greeting = None
         self._repeat_index = 0

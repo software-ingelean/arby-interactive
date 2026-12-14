@@ -69,6 +69,24 @@ def input_layout(sd, device, channel):
     return info, channels, selected
 
 
+def input_sample_rate(sd, device, info, channels):
+    """Prefer the I2S rate, then negotiate the selected device's native rate."""
+    rates = dict.fromkeys((FS_IN, info.get("default_samplerate"), 44_100, 32_000, 16_000))
+    failures = []
+    for rate in rates:
+        if rate is None or not np.isfinite(rate) or rate < FS_OUT:
+            continue
+        try:
+            sd.check_input_settings(device=device, samplerate=rate,
+                                    channels=channels, dtype="int32")
+        except sd.PortAudioError as exc:
+            failures.append(f"{rate:g} Hz: {exc}")
+        else:
+            return rate
+    raise ValueError(f"No se pudo configurar el micrófono {info['name']}: "
+                     + "; ".join(failures))
+
+
 class FiltroVoz:
     """Entrada/salida float32 mono [-1, 1], con estado entre fragmentos."""
 
@@ -685,6 +703,12 @@ class ArbyPipeline:
             # Hardware may have been renumbered while bot/matrices initialized.
             self.args.device = portaudio_input(find_preferred(preference, 'input', discover_devices()), sd)
         device_info, channels, channel = input_layout(sd, self.args.device, self.args.channel)
+        sample_rate = input_sample_rate(sd, self.args.device, device_info, channels)
+        self.block_samples = round(sample_rate * self.args.block_ms / 1000)
+        lowpass = min(self.args.agudos, sample_rate * 0.45)
+        self.filtro = FiltroVoz(frecuencia=sample_rate, graves=self.args.graves,
+                               agudos=lowpass, ganancia_db=self.args.gain_db)
+        self.resampler = soxr.ResampleStream(sample_rate, FS_OUT, 1, dtype="float32")
         self._capture_channel = channel
         self.vad_model = load_silero_vad()
         self.vad = VADIterator(
@@ -708,11 +732,11 @@ class ArbyPipeline:
 
         log(
             f"[AUDIO] device={self.args.device} ({device_info['name']}), "
-            f"48 kHz, {channels} canal(es) S32; canal={channel}"
+            f"{sample_rate:g} Hz, {channels} canal(es) S32; canal={channel}"
         )
         log(
             f"[FILTER] HPF={self.args.graves:g} Hz; "
-            f"LPF={self.args.agudos:g} Hz; "
+            f"LPF={lowpass:g} Hz; "
             f"ganancia={self.args.gain_db:+.1f} dB; "
             f"limitador=-1 dBFS"
         )
@@ -734,7 +758,7 @@ class ArbyPipeline:
         try:
             with sd.InputStream(
                 device=self.args.device,
-                samplerate=FS_IN,
+                samplerate=sample_rate,
                 channels=channels,
                 dtype="int32",
                 blocksize=self.block_samples,
@@ -781,7 +805,7 @@ class ArbyPipeline:
                     # Filtro IIR de voz, ganancia fija y limitador.
                     filtered = self.filtro.procesar(mono)
 
-                    # Remuestreo streaming de 48 kHz a 16 kHz.
+                    # Remuestreo streaming de la frecuencia de captura a 16 kHz.
                     output = self.resampler.resample_chunk(
                         np.ascontiguousarray(filtered, dtype=np.float32),
                         last=False,
