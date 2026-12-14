@@ -1,6 +1,6 @@
 {
   "_comment": "Emociones disponibles para eyes: triste, alegres, sorprendidos, pensativos, locos, enojado, duda, guiño ojo, dormido, relato extenso, enamorados (corazones). Si omites eyes, se usa alegres.",
-  "INGE-LEAN": [
+  "empresa": [
     {
       "text": "Hola, soy una planta… aunque no una planta cualquiera.",
       "eyes": "sorprendidos"
@@ -22,7 +22,7 @@
       "eyes": "guiño ojo"
     }
   ],
-  "Arbilito Frutal": [
+  "Pilar": [
     {
       "text": "Hola, soy Árbi de Arbilito Frutal.",
       "eyes": "alegres"
