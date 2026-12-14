@@ -25,6 +25,7 @@ from libraries.simulation.arby_muted_tts import MutedTTS
 from libraries.preview.arby_preview import Preview
 from libraries.eyes.arby_eyes import EyeAnimator
 from libraries.core.arby_runtime import ArbyRuntime
+from libraries.core.arby_commands import load_presentations
 from libraries.core.arby_ambient import AmbientAudio, AmbientSequence, load_ambient_settings
 from libraries.leds.arby_strip_led import LedStripController, StripConfig
 
@@ -236,6 +237,7 @@ def main():
                 from libraries.core.arby_visits import VisitRecorder
                 runtime = ArbyRuntime(
                     bot, tts, emotion_colors=palette, debug=support.debug,
+                    presentations=load_presentations(),
                     visit_recorder=VisitRecorder(support.database, event_profile=args.event_profile) if event_mode and args.input_mode == "voice" and args.microphone_enabled and not args.demo else None,
                     play_ambient_clip=ambient_audio.play if ambient_audio else None,
                 ).start()

@@ -100,8 +100,7 @@ class MicrophoneInput:
         # A queued visit-start reset must not discard its accompanying question.
         if self.track_visits or not self.is_paused():
             self.trace("Reconocimiento completado", characters=len(text))
-            return (self.runtime.submit_voice_text(text) if self.track_visits
-                    else self.runtime.submit_text(text))
+            return self.runtime.submit_voice_text(text)
 
     def request_repetition(self):
         self.trace("Voz no reconocida; solicitando repetición")

@@ -170,3 +170,43 @@ los archivos y `--list-voices` para consultar todas las voces disponibles.
 El panel local permite ver componentes, guardar ajustes, probar sonido y ojos,
 configurar Wi-Fi y reiniciar Arby o la Raspberry. Consulta la
 [instalación y uso del portal](portal/README.md).
+
+### Comandos de Arby
+
+Las órdenes se resuelven localmente antes de consultar Gemini:
+
+| Comando | Acción |
+| --- | --- |
+| Arby presenta a EMPRESA | Lee el texto configurado para esa empresa, sin generar contenido. |
+| Arby silencio | Cancela respuestas actuales y pendientes cuando la orden llega al runtime. |
+| Arby pausa frases | Deshabilita las frases periódicas durante esta ejecución. |
+| Arby reanuda frases | Vuelve a permitir las frases periódicas según la configuración de inicio. |
+| Arby ayuda | Lee los comandos disponibles. |
+| Arby adiós | Termina la conversación, cierra la visita y vuelve a esperar la activación por voz. |
+
+Configura los discursos en `config/arby_presentations.json` y reinicia Arby:
+
+```json
+{
+  "EMPRESA": "Aquí va el texto que Arby debe leer para presentar a la empresa."
+}
+```
+
+Se ignoran mayúsculas, tildes y puntuación del nombre de empresa. Los textos
+se reproducen usando el sintetizador habitual y sus límites de longitud y tiempo.
+Una empresa sin texto configurado produce un aviso, sin inventar una presentación.
+Para añadir órdenes nuevas, amplía `parse_command` en
+`libraries/core/arby_commands.py` y su ejecución en `ArbyRuntime._route_text`.
+
+Durante una conversación de voz también se aceptan estas órdenes sin repetir
+«Arby». En la consola requieren el prefijo. Pausar frases no desactiva respuestas
+a preguntas ni modifica la configuración guardada. Reanudar respeta que las frases
+estuvieran habilitadas al iniciar.
+
+**Limitación de interrupción por voz:** la captura actual pausa el micrófono
+mientras reproduce audio para evitar que Arby se escuche a sí mismo. Por eso
+«Arby silencio» funciona al entregarlo al runtime, pero todavía no puede reconocerse
+por micrófono durante una frase. La consola también espera cada respuesta antes
+de pedir otra entrada. Para interrupción hablada durante la reproducción queda
+pendiente integrar escucha simultánea con control del eco; la cancelación del
+runtime puede invocarse desde otro control mientras habla.

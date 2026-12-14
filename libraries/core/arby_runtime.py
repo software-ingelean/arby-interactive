@@ -10,6 +10,7 @@ from libraries.eyes.arby_eyes import EMOTION_STATES, normalize_state
 from libraries.audio.arby_recordings import BOT_ERROR, BOT_TRY_LATER, REPEAT_QUESTION
 from libraries.core.arby_response import normalize_reply, validate_color, make_segment
 from libraries.core.arby_ambient import AmbientAction
+from libraries.core.arby_commands import parse_command, normalize
 
 LOGGER = logging.getLogger(__name__)
 IDLE_COLOR = (40, 215, 255)
@@ -48,7 +49,7 @@ class ArbyRuntime:
     """
 
     def __init__(self, bot, tts, *, emotion_colors, queue_size=8, minimum_display=0.5,
-                 play_ambient_clip=None, visit_recorder=None, debug=None):
+                 play_ambient_clip=None, visit_recorder=None, debug=None, presentations=None):
         if queue_size < 1 or minimum_display < 0:
             raise ValueError("Invalid runtime limits")
         from libraries.core.arby_debug import DebugTrace
@@ -69,6 +70,8 @@ class ArbyRuntime:
         self._play_ambient_clip = play_ambient_clip
         self._activity_revision = 0
         self.visit_recorder = visit_recorder
+        self.presentations = {normalize(name): text for name, text in (presentations or {}).items()}
+        self.periodic_phrases_enabled = True
 
     @property
     def visual(self):
@@ -100,6 +103,8 @@ class ArbyRuntime:
     def try_submit_ambient(self, action: AmbientAction):
         """Admit at most one ambient action and only into an idle runtime."""
         with self._lock:
+            if action.kind == 'phrase' and not self.periodic_phrases_enabled:
+                return None
             if self._closed or self._thread is None or self.pending_count:
                 return None
             self.debug.event("ambiente", "Acción automática admitida", kind=action.kind)
@@ -166,7 +171,43 @@ class ArbyRuntime:
         """Console now; STT calls this same nonblocking method later."""
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Input text must be a nonempty string")
-        return self._submit("text", text.strip())
+        return self._route_text(text.strip(), voice=False)
+
+    def _route_text(self, text, *, voice):
+        command = parse_command(text, voice=voice)
+        if command is None:
+            return self._submit('voice_text' if voice else 'text', text)
+        with self._lock:
+            if self._closed or self._thread is None:
+                raise RuntimeError('Runtime must be started and open')
+            kind, argument = command
+            if kind == 'goodbye':
+                self.interrupt_conversation()
+                self.interrupt_ambient()
+                return self.end_voice_conversation(reset=True)
+            if kind == 'silence':
+                self.interrupt_conversation()
+                self.interrupt_ambient()
+                future = ConversationFuture()
+                future.set_result(None)
+                return future
+            if kind in ('pause_phrases', 'resume_phrases'):
+                self.periodic_phrases_enabled = kind == 'resume_phrases'
+                if kind == 'pause_phrases':
+                    self.interrupt_ambient()
+                future = ConversationFuture()
+                future.set_result(None)
+                self.events.put(('info', 'Frases periódicas activadas.' if self.periodic_phrases_enabled
+                                 else 'Frases periódicas pausadas.'))
+                return future
+            if kind == 'present':
+                speech = self.presentations.get(argument)
+                if speech is None:
+                    speech = 'No tengo una presentación configurada para esa empresa.'
+            else:
+                speech = ('Puedes decir: Arby presenta a una empresa, Arby silencio, '
+                          'Arby pausa frases, Arby reanuda frases, Arby adiós o Arby ayuda.')
+            return self.submit_fixed_phrase(speech)
 
     def visit_event(self, event):
         return self._submit('visit_' + event, None)
@@ -174,7 +215,7 @@ class ArbyRuntime:
     def submit_voice_text(self, text):
         if not isinstance(text, str) or not text.strip():
             raise ValueError('Input text must be a nonempty string')
-        return self._submit('voice_text', text.strip())
+        return self._route_text(text.strip(), voice=True)
 
     def submit_fixed_phrase(self, text, *, state="alegres", color=None):
         """Future sensor hook. Speak supplied text without a Gemini request."""

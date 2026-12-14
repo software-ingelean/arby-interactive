@@ -192,7 +192,7 @@ async function guarded(button, action) {
 }
 
 function pendingSections() {
-  return [dirty && 'Sonido y Experiencia', configurationDirty && 'Administración',
+  return [dirty && 'Sonido, Experiencia y Contexto y frases', configurationDirty && 'Administración',
     (baseContentDirty || baseApplyPending) && 'Base de Arby',
     (contentDirty || eventApplyPending !== undefined) && 'Perfil de evento'].filter(Boolean);
 }
@@ -578,7 +578,7 @@ for (const [id, delta] of [['volume-down', -10], ['volume-up', 10]]) {
     slider.dispatchEvent(new Event('input', {bubbles: true}));
   });
 }
-$('settings-form').addEventListener('input', () => {
+for (const id of ['settings-form', 'ambient-content-form']) $(id).addEventListener('input', () => {
   dirty = true;
   pendingLabel();
   updateVisibility(latest?.runtime || {});
@@ -614,6 +614,7 @@ function administrationPayload() {
 }
 function validatePendingForms() {
   for (const [pending, id, view] of [[dirty, 'settings-form', 'audio'], [configurationDirty, 'configuration-form', 'configuration'],
+      [dirty, 'ambient-content-form', 'content'],
       [contentDirty, 'content-form', 'content'], [baseContentDirty, 'base-content-form', 'content']]) {
     if (!pending) continue;
     const invalid = $(id).querySelector(':invalid');
@@ -621,6 +622,7 @@ function validatePendingForms() {
       location.hash = invalid.closest('[data-view]')?.dataset.view || view;
       navigate();
       if (id === 'content-form') selectContentScope('event');
+      if (id === 'ambient-content-form') selectContentScope('ambient');
       if (id === 'base-content-form') {
         selectContentScope('base');
         if (invalid.id.startsWith('base-content-')) selectBaseField(invalid.id.slice('base-content-'.length));
@@ -714,7 +716,7 @@ async function runGlobalSave({apply = true, ...options} = {}) {
   return configurationResult;
 }
 async function saveAndApply(options = {}) { return runGlobalSave(options); }
-$('settings-form').addEventListener('submit', event => {
+for (const id of ['settings-form', 'ambient-content-form']) $(id).addEventListener('submit', event => {
   event.preventDefault();
   guarded(event.submitter || $('apply'), () => saveAndApply());
 });
@@ -1217,13 +1219,15 @@ let contentLoaded = false, contentDirty = false, contentData = null, contentId =
 let baseContentData = null, baseContentDirty = false;
 let selectedBaseField = 'knowledge';
 function selectContentScope(scope) {
-  for (const name of ['base', 'event']) {
+  for (const name of ['base', 'event', 'ambient']) {
     $(`content-${name}-panel`).hidden = name !== scope;
     $(`content-scope-${name}`).setAttribute('aria-pressed', String(name === scope));
   }
 }
 $('content-scope-base').addEventListener('click', () => selectContentScope('base'));
 $('content-scope-event').addEventListener('click', () => selectContentScope('event'));
+$('content-scope-ambient').addEventListener('click', () => selectContentScope('ambient'));
+$('content-frequency').addEventListener('click', () => selectContentScope('ambient'));
 function selectBaseField(key) {
   selectedBaseField = key;
   document.querySelectorAll('[data-base-field]').forEach(node => {
@@ -1370,7 +1374,7 @@ function renderBaseContent(data) {
     knowledge: ['Conocimiento', 'Información que Arby consulta para responder. Conserva los encabezados de Bloque A y Bloque B.'],
     style: ['Identidad y comportamiento', 'Identidad y comportamiento en modo oficina.'],
     conversation_style: ['Forma de conversar', 'Tono, longitud y estilo de las respuestas en modo oficina.'],
-    office_phrases: ['Frases de oficina', 'Frases cuando está libre en modo oficina. Una por línea: hasta 50 frases de 500 caracteres cada una. Vacío desactiva estas frases. Guarda y aplica para usarlas. Ajusta la frecuencia y «Hablar de vez en cuando» en Experiencia.'],
+    office_phrases: ['Frases de oficina', 'Frases cuando está libre en modo oficina. Una por línea: hasta 50 frases de 500 caracteres cada una. Vacío desactiva estas frases. Guarda y aplica para usarlas. Ajusta la frecuencia y «Hablar de vez en cuando» en la opción «Modo y frases automáticas».'],
     clarification: ['Cuando no entiende', 'Cómo pedir una aclaración.'],
     profile_event_style: ['Reglas de los eventos', 'Se aplica a todos los perfiles de evento.'],
     event_style: ['Evento sin perfil', 'Comportamiento en modo evento cuando no has activado un perfil.'],

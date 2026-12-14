@@ -34,6 +34,7 @@ import soxr
 import speech_recognition as sr
 from scipy import signal as scipy_signal
 from silero_onnx import load_silero_vad, VADIterator
+from libraries.core.arby_commands import parse_command
 
 
 FS_IN = 48_000
@@ -470,6 +471,11 @@ class GoogleWorker(threading.Thread):
             # ordinary speech. Strip the name only when it starts the utterance.
             leading_wake = bool(re.match(r'^\W*(?:arby|arbi|barbie|army|aby|abby)\b', text, re.IGNORECASE))
             command = remainder if leading_wake else text
+            if parse_command(command, voice=True) == ('goodbye', None):
+                if self.mode == 'COMMAND':
+                    self.close_conversation(cancelled=True)
+                    log('[CONVERSACION] Terminada por despedida.')
+                return
             if re.fullmatch(r'cancel(?:a|ar) (?:la )?conversacion', normalize_text(command)):
                 if self.mode == 'COMMAND':
                     self.close_conversation(cancelled=True)
