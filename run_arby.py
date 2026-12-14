@@ -11,7 +11,7 @@ import threading
 import time
 
 from libraries.audio.arby_devices import load_selection, apply_selection, set_output_volume
-from libraries.core.arby_content import load_content, load_base_content
+from libraries.core.arby_content import load_content, load_base_content, office_phrase_lines
 from libraries.core.arby_support import SupportBridge, load_overrides, CONTROLS
 from dataclasses import asdict
 from libraries.core.arby_logging import configure_logging
@@ -154,7 +154,9 @@ def main():
                 'strip': {'state': 'disabled' if not args.strip else 'unknown', 'detail': 'Simulada.' if not args.strip else 'Pendiente de inicializar.'},
             }
             ambient = AmbientSequence(ambient_settings, speak=not args.mute,
-                                      phrases=args.event_profile['phrases'] if args.event_profile else None)
+                                      phrases=args.event_profile['phrases'] if args.event_profile else None,
+                                      office_phrases=office_phrase_lines(args.base_content['office_phrases'])
+                                      if args.base_content else None)
             support.debug.event("inicio", "Modo seleccionado", mode=ambient_settings.mode)
             touch = None
             if args.trill:

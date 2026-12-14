@@ -1370,6 +1370,7 @@ function renderBaseContent(data) {
     knowledge: ['Conocimiento', 'Información que Arby consulta para responder. Conserva los encabezados de Bloque A y Bloque B.'],
     style: ['Identidad y comportamiento', 'Identidad y comportamiento en modo oficina.'],
     conversation_style: ['Forma de conversar', 'Tono, longitud y estilo de las respuestas en modo oficina.'],
+    office_phrases: ['Frases de oficina', 'Frases cuando está libre en modo oficina. Una por línea: hasta 50 frases de 500 caracteres cada una. Vacío desactiva estas frases. Guarda y aplica para usarlas. Ajusta la frecuencia y «Hablar de vez en cuando» en Experiencia.'],
     clarification: ['Cuando no entiende', 'Cómo pedir una aclaración.'],
     profile_event_style: ['Reglas de los eventos', 'Se aplica a todos los perfiles de evento.'],
     event_style: ['Evento sin perfil', 'Comportamiento en modo evento cuando no has activado un perfil.'],

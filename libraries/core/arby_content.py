@@ -96,6 +96,7 @@ def update_content(profile=None, *, activate=False, delete=False, profile_id=Non
 
 
 BASE_FIELDS = {
+    'office_phrases': ('Frases cuando está libre en oficina', 25050),
     'style': ('Identidad y comportamiento en oficina', 20000),
     'conversation_style': ('Forma de conversar en oficina', 20000),
     'event_style': ('Comportamiento en evento sin perfil seleccionado', 20000),
@@ -108,9 +109,11 @@ BASE_FIELDS = {
 
 
 def default_base():
+    from libraries.core.arby_ambient import OFFICE_PHRASES
     base = Path(__file__).resolve().parents[1] / 'bot'
     seed = json.loads((base / 'content_defaults.json').read_text(encoding='utf-8'))
     return {**seed,
+            'office_phrases': '\n'.join(OFFICE_PHRASES),
             'knowledge': (base / 'contexto_arby.md').read_text(encoding='utf-8'),
             'venue': (base / 'toco_madera.md').read_text(encoding='utf-8'),
             'menu': (base / 'menu_toco_madera.md').read_text(encoding='utf-8')}
@@ -122,8 +125,21 @@ def load_base_content(database=DEFAULT_DATABASE):
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='support_base_content'").fetchone():
                 row = db.execute('SELECT value FROM support_base_content WHERE id=1').fetchone()
                 if row:
-                    return json.loads(row[0])
+                    return _upgrade_base_state(json.loads(row[0]))
     return {'draft': default_base(), 'published': None}
+
+
+def _upgrade_base_state(state):
+    """Keep saved drafts and publications compatible with the new office field."""
+    from libraries.core.arby_ambient import OFFICE_PHRASES
+    for key in ('draft', 'published'):
+        if state[key] is not None:
+            state[key].setdefault('office_phrases', '\n'.join(OFFICE_PHRASES))
+    return state
+
+
+def office_phrase_lines(text):
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 def validate_base(value):
@@ -133,6 +149,9 @@ def validate_base(value):
     for key, (label, limit) in BASE_FIELDS.items():
         if not isinstance(value[key], str) or len(value[key]) > limit or '\x00' in value[key]:
             raise ValueError(f'Revisa {label}: máximo {limit} caracteres de texto.')
+    phrases = office_phrase_lines(value['office_phrases'])
+    if len(phrases) > 50 or any(len(phrase) > 500 for phrase in phrases):
+        raise ValueError('Usa hasta 50 frases de oficina, de máximo 500 caracteres cada una.')
     parse_context_text(value['knowledge'])
     return deepcopy(value)
 
@@ -148,7 +167,7 @@ def update_base_content(draft=None, *, action='save', database=DEFAULT_DATABASE)
         db.execute('CREATE TABLE IF NOT EXISTS support_base_content (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)')
         db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT value FROM support_base_content WHERE id=1').fetchone()
-        state = json.loads(row[0]) if row else {'draft': default_base(), 'published': None}
+        state = _upgrade_base_state(json.loads(row[0])) if row else {'draft': default_base(), 'published': None}
         if action == 'save':
             state['draft'] = draft
         else:
